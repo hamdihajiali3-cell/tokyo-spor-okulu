@@ -1,4 +1,4 @@
-import {TokyoMicrophone} from './tokyo-microphone.mjs?v=15';
+import {TokyoMicrophone} from './tokyo-microphone.mjs?v=16';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -21,6 +21,7 @@ const talk=document.querySelector('#tokyo-talk');
 const stop=document.querySelector('#tokyo-stop');
 const status=document.querySelector('#status');
 const answerText=document.querySelector('#tokyo-answer');
+const heardText=document.querySelector('#tokyo-heard');
 const microphone=new TokyoMicrophone();
 const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
 let conversation=null;
@@ -31,7 +32,7 @@ let recognizerReady=false;
 
 function getRecognizer(){
   if(!recognizer){
-    recognizer=import('../asr/recognizer.mjs?v=15').then(async engine=>{
+    recognizer=import('../asr/recognizer.mjs?v=16').then(async engine=>{
       await engine.prepare();
       recognizerReady=true;
       return engine;
@@ -118,9 +119,18 @@ async function answer(session, manual=false){
   }
   if(!current(session))return;
   if(!question){
-    end('Sorunuzu anlayamadım. Tekrar konuşabilirsiniz.');
+    if (!session.retried) {
+      session.retried=true;
+      heardText.textContent='';
+      update('connecting','Sesi aldım ancak kelimeleri çözemedim. Tekrar dinliyorum…');
+      void listen(session);
+    } else {
+      end('Kelimeler tanınamadı. Konuş düğmesine dokunun ve Türkçe net bir soru sorun.');
+    }
     return;
   }
+  session.retried=false;
+  heardText.textContent='Duyduğum: '+question;
   if(/^(dur|durdur|görüşmeyi bitir|asistanı kapat)[.!?]*$/u.test(question)){
     end('Görüşme sona erdi.');
     return;
@@ -155,6 +165,7 @@ function activate(){
   }
   tokyo.dispatchEvent(new Event('tokyo-stop-chime'));
   answerText.textContent='';
+  heardText.textContent='';
   conversation={};
   void startConversation(conversation);
 }
@@ -172,6 +183,7 @@ tokyo.addEventListener('close',()=>{
   lastTap=-Infinity;
   end();
   answerText.textContent='';
+  heardText.textContent='';
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
