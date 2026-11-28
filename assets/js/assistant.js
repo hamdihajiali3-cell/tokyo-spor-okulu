@@ -1,6 +1,5 @@
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
-import {localAnswer, identityAnswer} from './tokyo-knowledge.mjs?v=18';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -13,17 +12,6 @@ const faqReplies=[
   {clip:'greeting',match:/merhaba|selam|nasılsın|günaydın|iyi akşamlar/,text:'Selam, ben Tokyo. Antrenmanlar, branşlar ya da kayıt hakkında neyi merak ediyorsun?'},
 ];
 const fallbackReply={clip:'fallback',text:'Bu konuda kesin bilgi veremem. İstersen dersleri, branşları ya da kayıt işlemlerini sorabilirsin.'};
-function reply(question){
-  const known=localAnswer(question);
-  const prerecorded=faqReplies.find(item=>item.match.test(question));
-  if(identityAnswer(question))return {text:known,clip:null};
-  // Preserve the working male recordings for existing basic questions.
-  // Detailed questions get their own accurate text rather than a mismatched clip.
-  const detail=/nedir|nasıl|nasil|fayda|fark|neden|ekipman|eldiven|ilk ders|ilk antrenman|kuşak|kusak|lisans|sertifika|müsabaka|musabaka/.test(question);
-  if(prerecorded&&!detail)return prerecorded;
-  if(known)return {text:known,clip:null};
-  return prerecorded||fallbackReply;
-}
 
 const tokyo=document.querySelector('#assistant');
 const projection=document.querySelector('#tokyo-projection');
@@ -152,17 +140,25 @@ async function answer(session, manual=false){
 async function respond(session,question,voice){
   if(!current(session))return;
   update('thinking','Sorunuzu yanıtlıyorum…');
-  const repeat=/^(bir daha|tekrar)( söyle| söyler misin)?[.!?]*$/u.test(question);
-  let response=repeat&&session.lastReply?session.lastReply:reply(question);
-  if(!repeat&&cloudConsent.checked&&!/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){
+  if(!cloudConsent.checked){end('Çevrimiçi yanıt için onay kutusunu işaretleyip tekrar sorun.');cloudConsent.focus();return;}
+  if(/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){end('Lütfen kişisel bilgi paylaşmadan tekrar sorun.');return;}
+  let response;
+  try{
+    session.controller=new AbortController();
+    const timer=setTimeout(()=>session.controller.abort(),45000);
     try{
-      session.controller=new AbortController();
       const request=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:session.history||[],voice,consent:true}),signal:session.controller.signal});
-      if(request.ok){const data=await request.json();if(typeof data.answer==='string'&&data.answer.trim()&&(data.audio||data.source==='ai'||data.source==='knowledge'||!response.clip))response={text:data.answer,audio:data.audio,clip:faqReplies.find(item=>item.text===data.answer)?.clip||null};}
-    }catch{}
+      if(!request.ok)throw Error(request.status===429?'daily-limit':'online-unavailable');
+      const data=await request.json();
+      if(typeof data.answer!=='string'||!data.answer.trim()||!['ai','knowledge'].includes(data.source))throw Error('online-unavailable');
+      response={text:data.answer,audio:data.audio};
+    }finally{clearTimeout(timer);}
+  }catch(error){
+    if(current(session))end(error.message==='daily-limit'?'Günlük çevrimiçi kullanım sınırına ulaşıldı. Daha sonra tekrar deneyin.':'Çevrimiçi hizmet şu anda kullanılamıyor. Lütfen tekrar deneyin.');
+    return;
   }
   if(!current(session))return;
-  if(!repeat){session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:response.text}].slice(-4);recentHistory=session.history;}
+  session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:response.text}].slice(-4);recentHistory=session.history;
   session.lastReply=response;
   answerText.textContent=response.text;
   update('speaking','Tokyo konuşuyor…');
@@ -172,12 +168,11 @@ async function respond(session,question,voice){
         const bytes=Uint8Array.from(atob(response.audio.data),c=>c.charCodeAt(0));
         const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
         try{await output.play(url)}finally{URL.revokeObjectURL(url)}
-      }else if(response.clip){await playClip(response.clip)}
-      else {if(current(session))status.textContent='Yanıt hazır. Dinamik erkek sesi şu anda kullanılamıyor.';}
+      }else {if(current(session))status.textContent='Yanıt hazır. Dinamik erkek sesi şu anda kullanılamıyor.';}
     }catch{if(current(session))status.textContent='Yanıt yazılı olarak hazır; ses oynatılamadı.';}
   }
   if(current(session)){
-    if(voice&&(response.audio||response.clip))void listen(session);
+    if(voice&&response.audio)void listen(session);
     else {conversation=null;microphone.release();update('idle',voice?'Yanıt yazılı olarak hazır. Tekrar konuşabilirsiniz.':'Yanıt hazır. Başka soru sorabilirsiniz.');}
   }
 }
@@ -196,6 +191,7 @@ function startConversation(session){
 
 function activate(){
   if(!tokyo.open)return;
+  if(!cloudConsent.checked){status.textContent='Çevrimiçi asistanı kullanmak için onay kutusunu işaretleyin.';cloudConsent.focus();return;}
   const now=performance.now();
   if(now-lastTap<180)return; // Ignore accidental double taps, never delay first opening.
   lastTap=now;
