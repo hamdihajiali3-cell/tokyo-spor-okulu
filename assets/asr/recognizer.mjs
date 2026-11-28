@@ -33,7 +33,7 @@ export function prepare() {
     return Promise.reject(new Error('Local speech recognition is unavailable'));
   }
   try {
-    worker = new Worker(new URL('./recognizer-worker.mjs?v=16', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./recognizer-worker.mjs?v=17', import.meta.url), { type: 'module' });
   } catch (error) {
     return Promise.reject(error);
   }
