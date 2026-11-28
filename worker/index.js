@@ -8,11 +8,13 @@ async function body(req){if(!req.headers.get('Content-Type')?.includes('applicat
 async function limit(req,env,kind,max){if(!env.DB||!env.RATE_SECRET)return false;const bucket=Math.floor(Date.now()/3600000);const bytes=await digest(env.RATE_SECRET+'|'+(req.headers.get('CF-Connecting-IP')||'unknown')+'|'+kind+'|'+bucket);const key=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');const n=await env.DB.prepare('INSERT INTO rate_limits (key,hits,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind(key,bucket+1).first();await env.DB.prepare('DELETE FROM rate_limits WHERE expires <= ?').bind(bucket).run();return n&&n.hits<=max}
 async function serveAudio(request,assets){
   const asset=await assets.fetch(request);
-  if(asset.status!==200)return asset;
+  if(asset.status!==200&&asset.status!==206)return asset;
   const headers=new Headers(asset.headers);
+  headers.set('Content-Type','audio/mpeg');
   headers.set('Accept-Ranges','bytes');
   // Only public, prerecorded club voice clips; never cache API responses or microphone data.
   headers.set('Cache-Control','public, max-age=3600');
+  if(asset.status===206)return new Response(asset.body,{status:206,headers});
   const range=/^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('Range')?.trim()||'');
   const validator=request.headers.get('If-Range');
   const sameAsset=!validator||validator===headers.get('ETag')||validator===headers.get('Last-Modified');
