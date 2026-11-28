@@ -32,3 +32,6 @@ Hamdi Photography'deki orijinal Nur projeksiyon görseli ve hareket stili Tokyo 
 
 ### Tokyo erkek sesi
 Gemini Live speechConfig içinde Charon erkek sesi açıkça seçilir. Türkçe, sakin, samimi ve doğal konuşma talimatı kullanılır. Azure ve cihazın robotik sesine geçiş kapalıdır. Canlı ortamda ses kalitesi doğrulanmalıdır.
+
+## Termux / terminal üzerinden tek komutla kurulum
+Depoyu klonladıktan sonra `bash scripts/deploy-tokyo.sh` çalıştırın. Komut kulüp onayını ve ücretsiz katman koşullarını sorar, yalnızca Tokyo deposunda çalışır, D1 oluşturur veya var olanı kullanır, şemayı uygular, Gemini anahtarını Wrangler'ın gizli isteminden alır ve Charon canlı sesini açar. Yerel Cloudflare yapılandırması Git dışında tutulur. Canlı test zorunludur; anahtarları sohbete göndermeyin.
