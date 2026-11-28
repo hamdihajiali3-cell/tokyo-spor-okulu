@@ -1,5 +1,6 @@
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
+import {localAnswer, identityAnswer} from './tokyo-knowledge.mjs?v=18';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -13,7 +14,10 @@ const faqReplies=[
 ];
 const fallbackReply={clip:'fallback',text:'Bu konuda kesin bilgi veremem. İstersen dersleri, branşları ya da kayıt işlemlerini sorabilirsin.'};
 function reply(question){
-  return faqReplies.find(item=>item.match.test(question))||fallbackReply;
+  const known=localAnswer(question);
+  const prerecorded=faqReplies.find(item=>item.match.test(question));
+  if(known)return {text:known,clip:prerecorded?.text===known?prerecorded.clip:null};
+  return prerecorded||fallbackReply;
 }
 
 const tokyo=document.querySelector('#assistant');
@@ -23,6 +27,9 @@ const stop=document.querySelector('#tokyo-stop');
 const status=document.querySelector('#status');
 const answerText=document.querySelector('#tokyo-answer');
 const heardText=document.querySelector('#tokyo-heard');
+const cloudConsent=document.querySelector('#tokyo-cloud-consent');
+const textForm=document.querySelector('#tokyo-question-form');
+const textQuestion=document.querySelector('#tokyo-question');
 const microphone=new TokyoMicrophone();
 const output=new TokyoAudioOutput(microphone);
 const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
@@ -31,6 +38,7 @@ let hiddenTimer;
 let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
+let recentHistory=[];
 
 function getRecognizer(){
   if(!recognizer){
@@ -61,6 +69,7 @@ function update(state,message){
 }
 
 function end(message=idleMessage){
+  conversation?.controller?.abort();
   conversation=null;
   output.stop();
   microphone.release();
@@ -132,18 +141,40 @@ async function answer(session, manual=false){
     end('Görüşme sona erdi.');
     return;
   }
+  await respond(session,question,true);
+}
+
+async function respond(session,question,voice){
+  if(!current(session))return;
+  update('thinking','Sorunuzu yanıtlıyorum…');
   const repeat=/^(bir daha|tekrar)( söyle| söyler misin)?[.!?]*$/u.test(question);
-  const response=repeat&&session.lastReply?session.lastReply:reply(question);
+  let response=repeat&&session.lastReply?session.lastReply:reply(question);
+  if(!repeat&&cloudConsent.checked&&!/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){
+    try{
+      session.controller=new AbortController();
+      const request=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:session.history||[],voice,consent:true}),signal:session.controller.signal});
+      if(request.ok){const data=await request.json();if(typeof data.answer==='string'&&data.answer.trim())response={text:data.answer,audio:data.audio,clip:faqReplies.find(item=>item.text===data.answer)?.clip||null};}
+    }catch{}
+  }
+  if(!current(session))return;
+  if(!repeat){session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:response.text}].slice(-4);recentHistory=session.history;}
   session.lastReply=response;
   answerText.textContent=response.text;
   update('speaking','Tokyo konuşuyor…');
-  try{
-    await playClip(response.clip);
-  }catch{
-    if(current(session))end('Yanıt sesi oynatılamadı. Tekrar deneyebilirsiniz.');
-    return;
+  if(voice){
+    try{
+      if(response.audio?.mime==='audio/wav'&&typeof response.audio.data==='string'){
+        const bytes=Uint8Array.from(atob(response.audio.data),c=>c.charCodeAt(0));
+        const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+        try{await output.play(url)}finally{URL.revokeObjectURL(url)}
+      }else if(response.clip){await playClip(response.clip)}
+      else {if(current(session))status.textContent='Yanıt hazır. Dinamik erkek sesi şu anda kullanılamıyor.';}
+    }catch{if(current(session))status.textContent='Yanıt yazılı olarak hazır; ses oynatılamadı.';}
   }
-  if(current(session))void listen(session);
+  if(current(session)){
+    if(voice&&(response.audio||response.clip))void listen(session);
+    else {conversation=null;microphone.release();update('idle',voice?'Yanıt yazılı olarak hazır. Tekrar konuşabilirsiniz.':'Yanıt hazır. Başka soru sorabilirsiniz.');}
+  }
 }
 
 async function speakFailure(session,message){
@@ -171,7 +202,7 @@ function activate(){
   output.stop();
   answerText.textContent='';
   heardText.textContent='';
-  conversation={};
+  conversation={history:recentHistory};
   void startConversation(conversation);
 }
 
@@ -186,6 +217,11 @@ tokyo.addEventListener('tokyo-open',()=>{
   });
   void getRecognizer().catch(()=>{});
 });
+textForm.addEventListener('submit',e=>{
+  e.preventDefault();const q=textQuestion.value.trim();if(!q||!tokyo.open)return;
+  end();textQuestion.value='';heardText.textContent='Sorunuz: '+q;
+  conversation={history:recentHistory};void respond(conversation,q,false);
+});
 projection.addEventListener('click',activate);
 talk.addEventListener('click',activate);
 stop.addEventListener('click',()=>end('Görüşme sona erdi.'));
@@ -195,6 +231,7 @@ tokyo.addEventListener('close',()=>{
   end();
   answerText.textContent='';
   heardText.textContent='';
+  recentHistory=[];
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
