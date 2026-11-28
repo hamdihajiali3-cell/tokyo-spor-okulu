@@ -19,3 +19,6 @@ GitHub Pages: Settings → Pages → Deploy from a branch → main / (root) → 
 - Başvurular D1'de tutulur; listeleme/durum değiştirme/silme ve galeri bağlantısı ekleme/silme kodu hazırdır. Üyelik ödemeleri, kullanıcı hesapları ve R2 dosya yükleme henüz uygulanmadı.
 - Gerçek API, D1, AI ve dağıtım doğrulaması henüz yapılmadı. GitHub Pages sunucu değildir.
 - İletişim ve logo kullanıcı tarafından sağlanmıştır. Kulüp onayı gereklidir.
+
+## Tokyo sesli arayüzü
+Hamdi Photography'deki orijinal Nur projeksiyon görseli ve hareket stili Tokyo adına uyarlandı. Türkçe tek dil, şeffaf pencere, görsele dokunarak konuşma ve yazılı alternatif. Fotoğrafçılık sunucusuna bağlantı yoktur. Tarayıcı ses tanıma ve sentez kullanılır; gerçek zamanlı ses akışı ve Workers AI yayını henüz kurulmamıştır.
