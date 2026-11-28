@@ -10,6 +10,7 @@ export class TokyoMicrophone {
   #recording = null;
   #playback = null;
   #generation = 0;
+  #clipCache = new Map();
 
   #audioContext() {
     if (!this.#context || this.#context.state === 'closed') {
@@ -25,7 +26,7 @@ export class TokyoMicrophone {
     if (context.audioWorklet && globalThis.AudioWorkletNode) {
       try {
         this.#worklet ??= context.audioWorklet.addModule(
-          new URL('./tokyo-microphone-worklet.js', import.meta.url),
+          new URL('./tokyo-microphone-worklet.js?v=15', import.meta.url),
         );
         await this.#worklet;
         const node = new AudioWorkletNode(context, 'tokyo-microphone', {
@@ -207,9 +208,17 @@ export class TokyoMicrophone {
     try {
       await context.resume();
       if (this.#playback !== playback) return;
-      const response = await fetch(url, { signal: playback.controller.signal });
-      if (!response.ok) throw new Error('audio-unavailable');
-      const buffer = await context.decodeAudioData(await response.arrayBuffer());
+      const key = String(url);
+      let buffer = this.#clipCache.get(key);
+      if (!buffer) {
+        const response = await fetch(url, { signal: playback.controller.signal });
+        if (!response.ok) throw new Error('audio-unavailable');
+        buffer = await context.decodeAudioData(await response.arrayBuffer());
+        if (this.#playback === playback) {
+          if (this.#clipCache.size >= 6) this.#clipCache.delete(this.#clipCache.keys().next().value);
+          this.#clipCache.set(key, buffer);
+        }
+      }
       if (this.#playback !== playback) return;
 
       const node = context.createBufferSource();
@@ -253,6 +262,7 @@ export class TokyoMicrophone {
     const context = this.#context;
     this.#context = null;
     this.#worklet = null;
+    this.#clipCache.clear();
     if (context && context.state !== 'closed') void context.close().catch(() => {});
   }
 }
