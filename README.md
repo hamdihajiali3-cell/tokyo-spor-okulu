@@ -30,5 +30,5 @@ Hamdi Photography'deki orijinal Nur projeksiyon görseli ve hareket stili Tokyo 
 - Model erişimini ve hesap koşullarını doğrulayın. GEMINI_MODEL desteklenen canlı ses modeli olmalıdır. Hesap koşulları ve olası ücretler doğrulanmadan GEMINI_FREE_TIER_CONFIRMED ve LIVE_ENABLED değerlerini true yapmayın.
 - Kullanıcı açık rıza ve 18 yaş onayı verdikten sonra tek kullanımlık kısa ömürlü token ile canlı Türkçe ses görüşmesi başlar; ilk açılışta rıza, aynı oturumda sonraki açılışlarda otomatik başlangıç. Gerçek cihazda izin, ses, kapanış ve gecikme testleri gereklidir.
 
-### Tokyo kadın sesi
-Hamdi Photography'nin cloudflare-worker/order-speech.mjs dosyasındaki Aoede kadın sesi, Gemini Live speechConfig içinde açıkça seçilir. Türkçe, sakin ve doğal konuşma talimatı kullanılır. Azure ve cihazın robotik veya erkek sesine geçiş kaldırılmıştır. Modelin ses seçimini uyguladığı canlı ortamda doğrulanmalıdır.
+### Tokyo erkek sesi
+Gemini Live speechConfig içinde Charon erkek sesi açıkça seçilir. Türkçe, sakin, samimi ve doğal konuşma talimatı kullanılır. Azure ve cihazın robotik sesine geçiş kapalıdır. Canlı ortamda ses kalitesi doğrulanmalıdır.
