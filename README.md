@@ -1,4 +1,9 @@
 # Tokyo Spor Okulu
+
+Hedef alan adı: https://tokyosporokulu.com.tr/ (DNS ve Cloudflare aktivasyonu tamamlandığında). `www.tokyosporokulu.com.tr` da aynı Worker'a yönlendirilir.
+
+## Özel alan adı kurulumu
+Cloudflare hesabında yalnızca `tokyosporokulu.com.tr` alanını ekleyin; Turkticaret panelinde Cloudflare tarafından bu alan için atanan iki nameserver'ı kaydedin. Alanın Cloudflare durumunun Active olduğunu doğrulayın. Ardından Tokyo Worker'ı mevcut güvenli dağıtım yapılandırmasıyla dağıtın; `wrangler.toml` içindeki iki custom domain route bu Worker'a bağlanır. `workers.dev` adresi açık kalır. Cloudflare otomatik DNS kayıtları ve TLS sertifikaları oluşturur. Alan aktif olmadan custom domain dağıtımı başarısız olabilir; bu durumda mevcut çalışan Worker'ı değiştirmeyin. Hamdi Photography alanına veya Worker'ına dokunmayın. HTTPS ve `/api/status` canlı olarak doğrulanmadan kurulum tamamlanmış sayılmaz.
 Türkçe, duyarlı kulüp web sitesi ve Cloudflare Worker altyapısı.
 
 ## Statik önizleme
