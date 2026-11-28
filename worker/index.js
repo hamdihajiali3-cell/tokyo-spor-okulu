@@ -11,6 +11,8 @@ async function serveAudio(request,assets){
   if(asset.status!==200)return asset;
   const headers=new Headers(asset.headers);
   headers.set('Accept-Ranges','bytes');
+  // Only public, prerecorded club voice clips; never cache API responses or microphone data.
+  headers.set('Cache-Control','public, max-age=3600');
   const range=/^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('Range')?.trim()||'');
   const validator=request.headers.get('If-Range');
   const sameAsset=!validator||validator===headers.get('ETag')||validator===headers.get('Last-Modified');
