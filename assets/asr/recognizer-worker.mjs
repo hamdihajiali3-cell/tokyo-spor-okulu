@@ -24,6 +24,7 @@ async function loadRecognizer() {
       },
       tokens: '/tokens.txt',
       debug: 0,
+      numThreads: 1,
     },
     decodingMethod: 'modified_beam_search',
     maxActivePaths: 4,
