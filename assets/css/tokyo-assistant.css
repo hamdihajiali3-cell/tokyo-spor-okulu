@@ -36,3 +36,23 @@ html:has(#assistant[open]){overflow:hidden}
   background:#14141ae8;
 }
 #assistant[data-mode="voice"] .tokyo-control:disabled{opacity:.55;cursor:default}
+
+/* Immediate full-viewport assistant: no entrance animation or timed delay. */
+#assistant[open],#assistant[open][data-mode="voice"]{
+  inset:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;
+  padding:0;display:block;overflow:auto;overscroll-behavior:contain;animation:none!important;transition:none!important;
+}
+#assistant[data-mode="voice"] .tokyo-stage{
+  min-height:100%;width:100%;justify-content:center;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+}
+#assistant[data-mode="voice"] .tokyo-projection{
+  flex:0 0 auto;width:min(96vw,1120px);height:clamp(180px,64dvh,790px);min-height:0;touch-action:manipulation;
+}
+#assistant .tokyo-close{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:10;touch-action:manipulation}
+#assistant .tokyo-tools{gap:10px;max-width:95vw}
+#assistant .tokyo-control{min-height:44px;touch-action:manipulation}
+#assistant .tokyo-status{max-width:min(90vw,70ch);overflow-wrap:anywhere}
+#assistant .tokyo-projection img{pointer-events:none}
+@media(max-width:640px){#assistant[data-mode="voice"] .tokyo-projection{height:clamp(180px,54dvh,550px)}}
+@media(max-height:520px){#assistant[data-mode="voice"] .tokyo-projection{height:clamp(90px,34dvh,180px)}#assistant[data-mode="voice"] .tokyo-stage{justify-content:flex-start}.tokyo-status{margin:3px auto}}
