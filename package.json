@@ -1,0 +1,14 @@
+{
+  "name": "tokyo-spor-okulu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "check": "node --check worker/index.js && node --check assets/js/site.js && node --check assets/js/assistant.js && node --check assets/js/registration.js && node --check assets/js/admin.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,14 +1,21 @@
 # Tokyo Spor Okulu
+Türkçe, duyarlı kulüp web sitesi ve Cloudflare Worker altyapısı.
 
-Türkçe, duyarlı kulüp web sitesi. GitHub Pages üzerinden yayınlanabilir.
+## Statik önizleme
+GitHub Pages: Settings → Pages → Deploy from a branch → main / (root) → Save. Bu modda WhatsApp ve yerel kural tabanlı sesli/yazılı asistan çalışır; API, galeri yönetimi ve kayıt veritabanı çalışmaz.
 
-## Kurulum
-1. Bu klasörün içindeki dosyaları bağımsız bir GitHub deposunun main dalına yükleyin.
-2. Settings → Pages → Deploy from a branch → main / (root) → Save.
-3. Pages adresini açın.
-
+## Cloudflare kurulumu (henüz dağıtılmadı)
+1. `npm install` ve `npm run check`.
+2. `npx wrangler login`.
+3. `npx wrangler d1 create tokyo-spor-okulu-db` ve çıkan gerçek database_id değerini wrangler.toml dosyasına yazın.
+4. `npx wrangler d1 migrations apply tokyo-spor-okulu-db --remote`.
+5. `npx wrangler secret put ADMIN_TOKEN` (en az 32 karakter rastgele, güçlü anahtar) ve `npx wrangler secret put RATE_SECRET` (ayrı rastgele güçlü anahtar). Anahtarları GitHub'a veya sohbete yazmayın.
+6. `npm run deploy`.
+7. Canlı ortamda /api/status, /admin.html ve kayıt/galeri işlevlerini test edin; yetkili olmayan erişimin 401 döndürdüğünü kontrol edin.
+8. Kulüp veri sorumlusunun onayı, eksiksiz KVKK aydınlatması ve saklama/silme planı sonrasında REGISTRATIONS_ENABLED değişkenini true yapıp tekrar dağıtın. AI_ENABLED ancak model erişimi, veri aktarımı ve yanıt kalitesi kontrol edildikten sonra etkinleştirilir.
+9. Kulübün onaylı gerçek fotoğraf/video bağlantılarını yönetim ekranından ekleyin. Fotoğraflarda öğrenci ve özellikle çocukların yayın izinlerini kontrol edin.
 ## Durum
-- Türkçe yazılı/sesli, kural tabanlı bilgi asistanı; ses tarayıcı ve mikrofon iznine bağlıdır.
-- Kayıt ve branş sorguları WhatsApp üzerinden iletilir; sunucu, üyelik veritabanı ve yönetim paneli henüz yoktur.
-- Galeri gerçek kulüp içeriği eklenene kadar TikTok bağlantısı gösterir.
-- İletişim ve kulüp logosu kullanıcı tarafından sağlandı; kamuya açık yayın öncesi kulüp yetkilisinin onayı gereklidir.
+- Yönetim paneli erişim anahtarıyla korunur; anahtar tarayıcıda kalıcı tutulmaz. Cloudflare Access, düzenli anahtar değişimi ve yetki ayrımı üretim için önerilir.
+- Başvurular D1'de tutulur; listeleme/durum değiştirme/silme ve galeri bağlantısı ekleme/silme kodu hazırdır. Üyelik ödemeleri, kullanıcı hesapları ve R2 dosya yükleme henüz uygulanmadı.
+- Gerçek API, D1, AI ve dağıtım doğrulaması henüz yapılmadı. GitHub Pages sunucu değildir.
+- İletişim ve logo kullanıcı tarafından sağlanmıştır. Kulüp onayı gereklidir.
