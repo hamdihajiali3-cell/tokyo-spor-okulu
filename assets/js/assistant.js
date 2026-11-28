@@ -16,7 +16,12 @@ const fallbackReply={clip:'fallback',text:'Bu konuda kesin bilgi veremem. İster
 function reply(question){
   const known=localAnswer(question);
   const prerecorded=faqReplies.find(item=>item.match.test(question));
-  if(known)return {text:known,clip:prerecorded?.text===known?prerecorded.clip:null};
+  if(identityAnswer(question))return {text:known,clip:null};
+  // Preserve the working male recordings for existing basic questions.
+  // Detailed questions get their own accurate text rather than a mismatched clip.
+  const detail=/nedir|nasıl|nasil|fayda|fark|neden|ekipman|eldiven|ilk ders|ilk antrenman|kuşak|kusak|lisans|sertifika|müsabaka|musabaka/.test(question);
+  if(prerecorded&&!detail)return prerecorded;
+  if(known)return {text:known,clip:null};
   return prerecorded||fallbackReply;
 }
 
@@ -153,7 +158,7 @@ async function respond(session,question,voice){
     try{
       session.controller=new AbortController();
       const request=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:session.history||[],voice,consent:true}),signal:session.controller.signal});
-      if(request.ok){const data=await request.json();if(typeof data.answer==='string'&&data.answer.trim())response={text:data.answer,audio:data.audio,clip:faqReplies.find(item=>item.text===data.answer)?.clip||null};}
+      if(request.ok){const data=await request.json();if(typeof data.answer==='string'&&data.answer.trim()&&(data.audio||data.source==='ai'||data.source==='knowledge'||!response.clip))response={text:data.answer,audio:data.audio,clip:faqReplies.find(item=>item.text===data.answer)?.clip||null};}
     }catch{}
   }
   if(!current(session))return;
