@@ -26,7 +26,7 @@ export class TokyoMicrophone {
     if (context.audioWorklet && globalThis.AudioWorkletNode) {
       try {
         this.#worklet ??= context.audioWorklet.addModule(
-          new URL('./tokyo-microphone-worklet.js?v=15', import.meta.url),
+          new URL('./tokyo-microphone-worklet.js?v=17', import.meta.url),
         );
         await this.#worklet;
         const node = new AudioWorkletNode(context, 'tokyo-microphone', {
@@ -260,6 +260,8 @@ export class TokyoMicrophone {
     }
     playback.complete?.();
   }
+
+  cancelPlayback() { this.#stopPlayback(); }
 
   cancel() {
     ++this.#generation;
