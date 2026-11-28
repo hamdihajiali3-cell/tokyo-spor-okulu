@@ -1,7 +1,7 @@
 const modelSampleRate = 16000;
 const speechMinimumSeconds = 0.09;
-const silenceSeconds = 0.85;
-const recordingLimitSeconds = 10;
+const silenceSeconds = 1.25;
+const recordingLimitSeconds = 15;
 
 export class TokyoMicrophone {
   #context = null;
@@ -171,11 +171,11 @@ export class TokyoMicrophone {
     this.#stream = null;
   }
 
-  async stop() {
+  async stop({manual=false}={}) {
     const recording = this.#recording;
     ++this.#generation;
     this.#detach(recording);
-    if (!recording?.heardSpeech) throw new Error('no-speech');
+    if (!recording || (!recording.heardSpeech && (!manual || recording.samples < recording.sampleRate * 0.2))) throw new Error('no-speech');
 
     const samples = new Float32Array(recording.samples);
     let offset = 0;
