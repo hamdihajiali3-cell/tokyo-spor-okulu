@@ -1,4 +1,5 @@
-import {TokyoMicrophone} from './tokyo-microphone.mjs?v=16';
+import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
+import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -23,6 +24,7 @@ const status=document.querySelector('#status');
 const answerText=document.querySelector('#tokyo-answer');
 const heardText=document.querySelector('#tokyo-heard');
 const microphone=new TokyoMicrophone();
+const output=new TokyoAudioOutput(microphone);
 const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
 let conversation=null;
 let hiddenTimer;
@@ -32,7 +34,7 @@ let recognizerReady=false;
 
 function getRecognizer(){
   if(!recognizer){
-    recognizer=import('../asr/recognizer.mjs?v=16').then(async engine=>{
+    recognizer=import('../asr/recognizer.mjs?v=17').then(async engine=>{
       await engine.prepare();
       recognizerReady=true;
       return engine;
@@ -60,6 +62,7 @@ function update(state,message){
 
 function end(message=idleMessage){
   conversation=null;
+  output.stop();
   microphone.release();
   update('idle',message);
 }
@@ -98,7 +101,7 @@ async function listen(session){
 }
 
 function playClip(clip){
-  return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=4',import.meta.url));
+  return output.play(new URL('../audio/tokyo/'+clip+'.mp3?v=5',import.meta.url));
 }
 
 async function answer(session, manual=false){
@@ -114,19 +117,13 @@ async function answer(session, manual=false){
   }catch(error){
     if(!current(session))return;
     if(error.message!=='no-speech'){recognizer=undefined;recognizerReady=false;}
-    end(error.message==='no-speech'?'Ses duyamadım. Konuş düğmesine dokunup tekrar deneyin.':'Ses tanıma açılamadı. Konuş düğmesine dokunup tekrar deneyin.');
+    await speakFailure(session,error.message==='no-speech'?'Ses duyamadım. Konuş düğmesine dokunup tekrar deneyin.':'Ses tanıma açılamadı. Konuş düğmesine dokunup tekrar deneyin.');
     return;
   }
   if(!current(session))return;
   if(!question){
-    if (!session.retried) {
-      session.retried=true;
-      heardText.textContent='';
-      update('connecting','Sesi aldım ancak kelimeleri çözemedim. Tekrar dinliyorum…');
-      void listen(session);
-    } else {
-      end('Kelimeler tanınamadı. Konuş düğmesine dokunun ve Türkçe net bir soru sorun.');
-    }
+    heardText.textContent='';
+    await speakFailure(session,'Sesi aldım ancak kelimeleri çözemedim. Türkçe tekrar deneyebilirsiniz.');
     return;
   }
   session.retried=false;
@@ -149,6 +146,13 @@ async function answer(session, manual=false){
   if(current(session))void listen(session);
 }
 
+async function speakFailure(session,message){
+  if(!current(session))return;
+  update('speaking',message);
+  try{await playClip('fallback')}catch{if(current(session)){end(message+' Ses oynatılamadı.');return;}}
+  if(current(session))end(message);
+}
+
 function startConversation(session){
   // Start within a real user gesture, before awaiting playback.
   void listen(session);
@@ -164,6 +168,7 @@ function activate(){
     return;
   }
   tokyo.dispatchEvent(new Event('tokyo-stop-chime'));
+  output.stop();
   answerText.textContent='';
   heardText.textContent='';
   conversation={};
@@ -173,7 +178,13 @@ function activate(){
 tokyo.addEventListener('tokyo-open',()=>{
   lastTap=-Infinity;
   update('idle',idleMessage);
-  void getRecognizer().catch(()=>{}); // Warm the local recognizer only when opened.
+  answerText.textContent=faqReplies.find(item=>item.clip==='greeting').text;
+  // Opening is synchronous. Play the existing Turkish male greeting in the
+  // opening gesture, independently of ASR; a talk tap can interrupt it.
+  void playClip('greeting').catch(()=>{
+    if(tokyo.open&&!conversation)status.textContent='Karşılama sesi oynatılamadı. Konuş düğmesi kullanılabilir.';
+  });
+  void getRecognizer().catch(()=>{});
 });
 projection.addEventListener('click',activate);
 talk.addEventListener('click',activate);
