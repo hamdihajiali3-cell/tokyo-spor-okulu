@@ -50,7 +50,7 @@ export class TokyoAudioOutput {
           this.fallback.cancelPlayback();
           finish(false, new Error('audio-output-timeout'));
         }, 25000);
-        Promise.resolve().then(()=>this.fallback.play(url)).then(
+        Promise.resolve().then(()=>{if(!done)return this.fallback.play(url);}).then(
           ()=>finish(true), err=>finish(false, err)
         );
       };
