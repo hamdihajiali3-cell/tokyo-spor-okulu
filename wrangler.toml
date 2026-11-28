@@ -5,7 +5,7 @@ compatibility_date = "2026-11-28"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/assets/audio/tokyo/*"]
 
 [vars]
 LIVE_ENABLED = "false"

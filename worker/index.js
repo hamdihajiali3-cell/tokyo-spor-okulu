@@ -6,7 +6,34 @@ async function digest(s){return new Uint8Array(await crypto.subtle.digest('SHA-2
 async function auth(req,env){if(!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<32)return false;const a=req.headers.get('Authorization')||'';if(!a.startsWith('Bearer ')||a.length>1024)return false;const x=await digest(a.slice(7)),y=await digest(env.ADMIN_TOKEN);let n=0;for(let i=0;i<x.length;i++)n|=x[i]^y[i];return n===0}
 async function body(req){if(!req.headers.get('Content-Type')?.includes('application/json'))throw Error('JSON gerekli');const raw=await req.text();if(raw.length>4000)throw Error('İstek çok büyük');return JSON.parse(raw)}
 async function limit(req,env,kind,max){if(!env.DB||!env.RATE_SECRET)return false;const bucket=Math.floor(Date.now()/3600000);const bytes=await digest(env.RATE_SECRET+'|'+(req.headers.get('CF-Connecting-IP')||'unknown')+'|'+kind+'|'+bucket);const key=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');const n=await env.DB.prepare('INSERT INTO rate_limits (key,hits,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind(key,bucket+1).first();await env.DB.prepare('DELETE FROM rate_limits WHERE expires <= ?').bind(bucket).run();return n&&n.hits<=max}
-export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
+async function serveAudio(request,assets){
+  const asset=await assets.fetch(request);
+  if(asset.status!==200)return asset;
+  const headers=new Headers(asset.headers);
+  headers.set('Accept-Ranges','bytes');
+  const range=/^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('Range')?.trim()||'');
+  const validator=request.headers.get('If-Range');
+  const sameAsset=!validator||validator===headers.get('ETag')||validator===headers.get('Last-Modified');
+  if(request.method!=='GET'||!range||!(range[1]||range[2])||!sameAsset||headers.has('Content-Encoding')){
+    return new Response(asset.body,{headers});
+  }
+
+  const bytes=await asset.arrayBuffer();
+  const size=bytes.byteLength;
+  const start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+  const end=range[1]&&range[2]?Math.min(size-1,Number(range[2])):size-1;
+  headers.set('Cache-Control','no-store');
+  if(start>=size||end<start){
+    headers.set('Content-Range','bytes */'+size);
+    headers.set('Content-Length','0');
+    return new Response(null,{status:416,headers});
+  }
+  headers.set('Content-Range',`bytes ${start}-${end}/${size}`);
+  headers.set('Content-Length',String(end-start+1));
+  return new Response(bytes.slice(start,end+1),{status:206,headers});
+}
+
+export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if((m==='GET'||m==='HEAD')&&/^\/assets\/audio\/tokyo\/[a-z-]+\.mp3$/.test(p))return serveAudio(req,env.ASSETS);if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
 if(m!=='GET'&&req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('Geçersiz kaynak',403);
 if(p==='/api/status'&&m==='GET')return json({registrations:false,live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:false,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
 
