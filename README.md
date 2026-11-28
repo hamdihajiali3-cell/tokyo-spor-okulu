@@ -21,15 +21,14 @@ GitHub Pages: Settings → Pages → Deploy from a branch → main / (root) → 
 - İletişim ve logo kullanıcı tarafından sağlanmıştır. Kulüp onayı gereklidir.
 
 ## Tokyo sesli arayüzü
-Hamdi Photography'deki orijinal Nur projeksiyon görseli ve hareket stili Tokyo adına uyarlandı. Türkçe tek dil, şeffaf pencere, görsele dokunarak konuşma ve yazılı alternatif. Fotoğrafçılık sunucusuna bağlantı yoktur. Hamdi Photography'deki Gemini Live ses motoru, otomatik açılış ve mikrofon işleme Tokyo'ya uyarlandı. Canlı dağıtım yapılmadı; tarayıcı ses tanıma ve sentezi yedek olarak kullanılır.
+Hamdi Photography'deki orijinal Nur projeksiyon görseli ve hareket stili Tokyo adına uyarlandı. Türkçe tek dil, şeffaf pencere, görsele dokunarak konuşma ve yazılı alternatif. Fotoğrafçılık sunucusuna bağlantı yoktur. Hamdi Photography'deki Gemini Live ses motoru, otomatik açılış ve mikrofon işleme Tokyo'ya uyarlandı. Canlı dağıtım yapılmadı; canlı ses yoksa yalnızca yazılı sohbet kullanılabilir.
 
 
-## Doğal Türkçe ses (Azure Neural TTS)
-- Azure Speech kaynağı oluşturun. `npx wrangler secret put AZURE_SPEECH_KEY` ile anahtarı, `npx wrangler secret put AZURE_SPEECH_REGION` ile bölgeyi (ör. westeurope) tanımlayın. Anahtarları depoya yazmayın.
-- D1 ve RATE_SECRET hazırken TTS_ENABLED değerini true yapın. Varsayılan ses tr-TR-AhmetNeural; bölgede destekleniyorsa tr-TR-Aydın:MAI-Voice-2 HD veya kadın sesi seçilebilir. Kullanım ücrete tabi olabilir. Canlıda ses kalitesi, izin, gecikme ve mobil oynatma test edilmelidir.
-- Hizmet kapalıysa veya başarısızsa tarayıcının mevcut Türkçe doğal/Neural sesi tercih edilir. Her cihazda ses kalitesi aynı olmayabilir. Azure'a yalnızca asistan cevap metni gönderilir; API anahtarı sunucuda kalır.
 
 ## Gemini Live (Nur ile aynı ses mimarisi)
 - Cloudflare Worker, D1 ve RATE_SECRET kurulduktan sonra ayrı Google Gemini API anahtarı için `npx wrangler secret put GEMINI_API_KEY` kullanın. Anahtarı GitHub'a yazmayın.
 - Model erişimini ve hesap koşullarını doğrulayın. GEMINI_MODEL desteklenen canlı ses modeli olmalıdır. Hesap koşulları ve olası ücretler doğrulanmadan GEMINI_FREE_TIER_CONFIRMED ve LIVE_ENABLED değerlerini true yapmayın.
 - Kullanıcı açık rıza ve 18 yaş onayı verdikten sonra tek kullanımlık kısa ömürlü token ile canlı Türkçe ses görüşmesi başlar; ilk açılışta rıza, aynı oturumda sonraki açılışlarda otomatik başlangıç. Gerçek cihazda izin, ses, kapanış ve gecikme testleri gereklidir.
+
+### Tokyo kadın sesi
+Hamdi Photography'nin cloudflare-worker/order-speech.mjs dosyasındaki Aoede kadın sesi, Gemini Live speechConfig içinde açıkça seçilir. Türkçe, sakin ve doğal konuşma talimatı kullanılır. Azure ve cihazın robotik veya erkek sesine geçiş kaldırılmıştır. Modelin ses seçimini uyguladığı canlı ortamda doğrulanmalıdır.
