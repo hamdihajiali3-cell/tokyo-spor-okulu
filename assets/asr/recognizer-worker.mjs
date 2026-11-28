@@ -25,7 +25,8 @@ async function loadRecognizer() {
       tokens: '/tokens.txt',
       debug: 0,
     },
-    decodingMethod: 'greedy_search',
+    decodingMethod: 'modified_beam_search',
+    maxActivePaths: 4,
     enableEndpoint: 0,
   });
 }
@@ -33,12 +34,24 @@ async function loadRecognizer() {
 function decode(recognizer, samples) {
   const stream = recognizer.createStream();
   try {
-    stream.acceptWaveform(sampleRate, samples);
-    // Provide context for the model's final 640 ms chunk.
-    stream.acceptWaveform(sampleRate, new Float32Array(sampleRate));
+    // Feed short chunks as expected by the streaming transducer. Preserve the
+    // best nonempty partial even if the final padded result is empty.
+    const chunkSize = sampleRate / 4;
+    let best = '';
+    const drain = () => {
+      while (recognizer.isReady(stream)) recognizer.decode(stream);
+      const text = String(recognizer.getResult(stream).text || '').trim();
+      if (text) best = text;
+    };
+    for (let offset = 0; offset < samples.length; offset += chunkSize) {
+      stream.acceptWaveform(sampleRate, samples.subarray(offset, offset + chunkSize));
+      drain();
+    }
+    stream.acceptWaveform(sampleRate, new Float32Array(sampleRate * 1.5));
+    drain();
     stream.inputFinished();
-    while (recognizer.isReady(stream)) recognizer.decode(stream);
-    return recognizer.getResult(stream).text.trim();
+    drain();
+    return best;
   } finally {
     stream.free();
   }
