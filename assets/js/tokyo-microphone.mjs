@@ -1,6 +1,6 @@
 const modelSampleRate = 16000;
-const speechMinimumSeconds = 0.09;
-const silenceSeconds = 1.25;
+const speechMinimumSeconds = 0.20;
+const silenceSeconds = 1.65;
 const recordingLimitSeconds = 15;
 
 export class TokyoMicrophone {
@@ -65,6 +65,8 @@ export class TokyoMicrophone {
       heardSpeech: false,
       noiseFloor: 0.002,
       sampleRate: context.sampleRate,
+      peak: 0,
+      firstSound: null,
     };
     try {
       if (!stream?.getAudioTracks().some(track => track.readyState === 'live')) {
@@ -132,10 +134,11 @@ export class TokyoMicrophone {
     recording.samples += chunk.length;
 
     let energy = 0;
-    for (const value of chunk) energy += value * value;
+    for (const value of chunk) { energy += value * value; recording.peak = Math.max(recording.peak, Math.abs(value)); }
     const rms = Math.sqrt(energy / chunk.length);
-    const threshold = Math.max(0.006, Math.min(0.035, recording.noiseFloor * 3));
+    const threshold = Math.max(0.0035, Math.min(0.028, recording.noiseFloor * 2.5));
     if (rms >= threshold) {
+      if (recording.firstSound === null) recording.firstSound = recording.samples - chunk.length;
       recording.loudSamples += chunk.length;
       recording.lastSound = recording.samples;
       if (recording.loudSamples >= recording.sampleRate * speechMinimumSeconds) {
@@ -184,15 +187,23 @@ export class TokyoMicrophone {
       samples.set(chunk, offset);
       offset += chunk.length;
     }
-    if (recording.sampleRate === modelSampleRate) return samples;
+    const leading = Math.max(0, (recording.firstSound ?? 0) - Math.floor(recording.sampleRate * 0.30));
+    const trailing = recording.heardSpeech ? Math.min(samples.length, recording.lastSound + Math.floor(recording.sampleRate * 0.40)) : samples.length;
+    const speech = samples.subarray(leading, Math.max(leading + 1, trailing));
+    // Remove DC offset and amplify quiet input without clipping or amplifying silence excessively.
+    let sum = 0; for (const x of speech) sum += x;
+    const mean = sum / speech.length;
+    const gain = Math.min(6, Math.max(1, 0.45 / Math.max(recording.peak, 0.005)));
+    const normalized = Float32Array.from(speech, x => Math.max(-0.98, Math.min(0.98, (x - mean) * gain)));
+    if (recording.sampleRate === modelSampleRate) return normalized;
 
     const OfflineContext = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
     if (!OfflineContext) throw new Error('unsupported');
-    const frameCount = Math.ceil(samples.length * modelSampleRate / recording.sampleRate);
+    const frameCount = Math.ceil(normalized.length * modelSampleRate / recording.sampleRate);
     const offline = new OfflineContext(1, frameCount, modelSampleRate);
     const source = offline.createBufferSource();
-    source.buffer = offline.createBuffer(1, samples.length, recording.sampleRate);
-    source.buffer.getChannelData(0).set(samples);
+    source.buffer = offline.createBuffer(1, normalized.length, recording.sampleRate);
+    source.buffer.getChannelData(0).set(normalized);
     source.connect(offline.destination);
     source.start();
     return (await offline.startRendering()).getChannelData(0);
