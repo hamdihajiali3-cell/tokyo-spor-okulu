@@ -1,4 +1,4 @@
-import {TokyoMicrophone} from './tokyo-microphone.mjs?v=14';
+import {TokyoMicrophone} from './tokyo-microphone.mjs?v=15';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -31,7 +31,7 @@ let recognizerReady=false;
 
 function getRecognizer(){
   if(!recognizer){
-    recognizer=import('../asr/recognizer.mjs').then(async engine=>{
+    recognizer=import('../asr/recognizer.mjs?v=15').then(async engine=>{
       await engine.prepare();
       recognizerReady=true;
       return engine;
@@ -97,7 +97,7 @@ async function listen(session){
 }
 
 function playClip(clip){
-  return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=3',import.meta.url));
+  return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=4',import.meta.url));
 }
 
 async function answer(session, manual=false){
@@ -147,7 +147,7 @@ function startConversation(session){
 function activate(){
   if(!tokyo.open)return;
   const now=performance.now();
-  if(now-lastTap<300)return;
+  if(now-lastTap<180)return; // Ignore accidental double taps, never delay first opening.
   lastTap=now;
   if(conversation){
     if(tokyo.dataset.state==='listening')void answer(conversation,true);
@@ -162,7 +162,7 @@ function activate(){
 tokyo.addEventListener('tokyo-open',()=>{
   lastTap=-Infinity;
   update('idle',idleMessage);
-  void getRecognizer().catch(()=>{});
+  void getRecognizer().catch(()=>{}); // Warm the local recognizer only when opened.
 });
 projection.addEventListener('click',activate);
 talk.addEventListener('click',activate);
