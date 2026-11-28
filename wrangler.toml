@@ -21,6 +21,8 @@ LIVE_ENABLED = "false"
 GEMINI_FREE_TIER_CONFIRMED = "false"
 GEMINI_MODEL = "gemini-3.8-live"
 AI_ENABLED = "false"
+TTS_ENABLED = "false"
+TTS_MODEL = "gemini-3.8-flash-lite-tts"
 AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
 
 [ai]
