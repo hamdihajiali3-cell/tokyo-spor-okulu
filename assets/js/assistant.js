@@ -1,4 +1,4 @@
-import {TokyoMicrophone} from './tokyo-microphone.mjs';
+import {TokyoMicrophone} from './tokyo-microphone.mjs?v=14';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -24,7 +24,8 @@ const answerText=document.querySelector('#tokyo-answer');
 const microphone=new TokyoMicrophone();
 const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
 let conversation=null;
-let welcomed=false;
+let hiddenTimer;
+let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
 
@@ -36,6 +37,7 @@ function getRecognizer(){
       return engine;
     }).catch(error=>{
       recognizer=undefined;
+      recognizerReady=false;
       throw error;
     });
   }
@@ -98,19 +100,20 @@ function playClip(clip){
   return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=3',import.meta.url));
 }
 
-async function answer(session){
+async function answer(session, manual=false){
   if(!current(session)||tokyo.dataset.state!=='listening')return;
   update('thinking',recognizerReady?'Sorunuzu anlıyorum…':'Türkçe ses tanıma hazırlanıyor…');
   let question;
   try{
-    const samples=await microphone.stop();
+    const samples=await microphone.stop({manual});
     if(!current(session))return;
     const engine=await getRecognizer();
     if(!current(session))return;
     question=(await engine.transcribe(samples)).trim().toLocaleLowerCase('tr-TR');
   }catch(error){
     if(!current(session))return;
-    end(error.message==='no-speech'?'Ses duyamadım. Tekrar konuşabilirsiniz.':'Ses tanıma açılamadı. Tekrar deneyebilirsiniz.');
+    if(error.message!=='no-speech'){recognizer=undefined;recognizerReady=false;}
+    end(error.message==='no-speech'?'Ses duyamadım. Konuş düğmesine dokunup tekrar deneyin.':'Ses tanıma açılamadı. Konuş düğmesine dokunup tekrar deneyin.');
     return;
   }
   if(!current(session))return;
@@ -136,38 +139,45 @@ async function answer(session){
   if(current(session))void listen(session);
 }
 
-async function startConversation(session){
-  void getRecognizer().catch(()=>{});
-  if(!welcomed){
-    welcomed=true;
-    update('speaking','Tokyo sizi karşılıyor…');
-    try{await playClip('greeting')}catch{}
-  }
-  if(current(session))void listen(session);
+function startConversation(session){
+  // Start within a real user gesture, before awaiting playback.
+  void listen(session);
 }
 
 function activate(){
   if(!tokyo.open)return;
+  const now=performance.now();
+  if(now-lastTap<300)return;
+  lastTap=now;
   if(conversation){
-    if(tokyo.dataset.state==='listening')void answer(conversation);
+    if(tokyo.dataset.state==='listening')void answer(conversation,true);
     return;
   }
-  openingChime.stop();
+  tokyo.dispatchEvent(new Event('tokyo-stop-chime'));
   answerText.textContent='';
   conversation={};
   void startConversation(conversation);
 }
 
-tokyo.addEventListener('tokyo-open',activate);
+tokyo.addEventListener('tokyo-open',()=>{
+  lastTap=-Infinity;
+  update('idle',idleMessage);
+  void getRecognizer().catch(()=>{});
+});
 projection.addEventListener('click',activate);
 talk.addEventListener('click',activate);
 stop.addEventListener('click',()=>end('Görüşme sona erdi.'));
 tokyo.addEventListener('close',()=>{
-  welcomed=false;
+  clearTimeout(hiddenTimer);
+  lastTap=-Infinity;
   end();
   answerText.textContent='';
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&conversation)end('Görüşme duraklatıldı.');
+  clearTimeout(hiddenTimer);
+  if(document.hidden&&conversation&&tokyo.dataset.state==='listening'){
+    const session=conversation;
+    hiddenTimer=setTimeout(()=>{if(document.hidden&&current(session)&&tokyo.dataset.state==='listening')end('Görüşme duraklatıldı. Tekrar konuşabilirsiniz.');},5000);
+  }
 });
