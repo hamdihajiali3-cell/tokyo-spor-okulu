@@ -5,7 +5,7 @@ const faqReplies=[
   {clip:'schedule',match:/saat|program|ne zaman|ders günü/,text:'Ders saatlerini kulüple teyit edebilirsin. İstersen WhatsApp’tan yaz.'},
   {clip:'address',match:/adres|konum|nerede|neresi/,text:'Gaziantep, Şehitkamil’deyiz. Adresimiz Karşıyaka, Göztepe Mahallesi, Fedai Mustafa Sokak, üç A. Haritayı iletişim bölümünde bulabilirsin.'},
   {clip:'registration',match:/kayıt|başvur|üye|deneme|çocuk|yaş/,text:'Kayıt başvurusu için WhatsApp’tan yazabilirsin. Kulüp sana koşulları ve ders bilgilerini anlatır.'},
-  {clip:'contact',match:/telefon|iletişim|whatsapp|tiktok/,text:'Müslüm Daşdelen’e WhatsApp’tan yazabilir ya da telefonla ulaşabilirsin. Numaramız sıfır beş yüz kırk bir, dokuz yüz altmış, doksan sekiz, on.'},
+  {clip:'contact',match:/telefon|iletişim|whatsapp|tiktok/,text:'Kulübe WhatsApp’tan yazabilir ya da iletişim bölümündeki telefon numarasını arayabilirsin.'},
   {clip:'programs',match:/branş|karate|boks|(?:kick|kik|ki)\s*box|kung\s*fu|kumfu|tae\s*kwondo|tek\s*vando|savunma|kondisyon|sayokan/,text:'Karate, kick boks, kung fu, tekvando ve Sayokan var. Savunma ve kondisyon dersleri de veriyoruz.'},
   {clip:'thanks',match:/teşekkür|sağ\s*ol/,text:'Rica ederim. Başka bir sorun varsa dinliyorum.'},
   {clip:'greeting',match:/merhaba|selam|nasılsın|günaydın|iyi akşamlar/,text:'Selam, ben Tokyo. Antrenmanlar, branşlar ya da kayıt hakkında neyi merak ediyorsun?'},
@@ -95,7 +95,7 @@ async function listen(session){
 }
 
 function playClip(clip){
-  return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=2',import.meta.url));
+  return microphone.play(new URL('../audio/tokyo/'+clip+'.mp3?v=3',import.meta.url));
 }
 
 async function answer(session){
