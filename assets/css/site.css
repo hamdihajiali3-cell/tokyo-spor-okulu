@@ -15,3 +15,16 @@
 @media(min-width:1600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:800px){.shell{padding-inline:clamp(12px,4vw,22px)}.hero{min-height:0;gap:25px}.hero .visual{min-height:280px;max-height:360px}.original-logo{width:min(63%,260px)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:340px){.cards{grid-template-columns:1fr}}
+
+/* Edge-to-edge viewport, without forcing fullscreen browser permissions. */
+body{min-height:100vh;min-height:100dvh}
+.shell{width:100%;max-width:none;min-height:100dvh;padding-inline:max(clamp(14px,2.1vw,40px),env(safe-area-inset-left,0px));padding-right:max(clamp(14px,2.1vw,40px),env(safe-area-inset-right,0px))}
+.top{min-height:92px;height:auto;padding-block:12px}
+.hero{min-height:calc(100vh - 92px);min-height:calc(100svh - 92px);padding-block:clamp(22px,4vh,60px);grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr)}
+.hero .visual{min-height:clamp(410px,72svh,1000px);max-height:none}
+.hero .original-logo{width:min(78%,650px);max-height:65svh;object-fit:contain}
+.section{scroll-margin-top:18px}
+.floating{right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px))}
+@media(max-width:800px){.shell{padding-inline:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}.top{min-height:72px;gap:10px}.hero{grid-template-columns:minmax(0,1fr);min-height:calc(100svh - 72px);align-content:center;gap:clamp(16px,3vh,26px);padding-block:24px}.hero .visual{min-height:clamp(210px,39svh,420px);max-height:none}.hero .original-logo{width:min(67%,320px);max-height:34svh}.hero h1{font-size:clamp(46px,13vw,92px);margin-block:16px}.hero p{margin-block:8px}.hero .actions{margin-top:16px}.top>.pill{flex-shrink:0}}
+@media(max-width:360px){.brand{gap:8px}.brand b{font-size:15px}.mark{width:36px;height:36px}.top>.pill{padding:9px 10px}.hero h1{font-size:clamp(42px,13vw,58px)}}
+@media(prefers-reduced-motion:reduce){.branch:before,.visual:before,.orb{animation:none!important}}
