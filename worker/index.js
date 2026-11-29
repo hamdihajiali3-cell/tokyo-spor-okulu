@@ -1,3 +1,4 @@
+import {enqueue,reserve,release,validTicket,concurrentLimit} from './live-queue.mjs';
 import {KNOWLEDGE, identityAnswer} from '../assets/js/tokyo-knowledge.mjs';
 const BRANCHES=['Karate','Kick Boks','Kung Fu','Taekwondo','Savunma Eğitimi','Kondisyon','Sayokan'];
 const INFO='Tokyo Dövüş Okulu Spor Kulübü. Branşlar: '+BRANCHES.join(', ')+'. Adres: Karşıyaka, Göztepe Mahallesi, Fedai Mustafa Sokak No: 3/A, Şehitkamil/Gaziantep. İletişim: Tokyo Dövüş Okulu, 05467695853. İletişim için kişi adı belirtme; yalnızca Tokyo Dövüş Okulu adını ve kulüp numarasını kullan. TikTok: @tokyo.spor.okulu. Kayıt başvuruları yalnızca WhatsApp üzerinden +90 546 769 58 53 numarasına yapılır. E-posta veya web formu ile kayıt yoktur. Ücretler, ders saatleri, yaş grupları ve kayıt şartları kulüpten teyit edilmelidir.';
@@ -55,13 +56,30 @@ async function serveAudio(request,assets){
 
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if((m==='GET'||m==='HEAD')&&/^\/assets\/audio\/tokyo\/[a-z-]+\.mp3$/.test(p))return serveAudio(req,env.ASSETS);if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
 if(m!=='GET'&&req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('Geçersiz kaynak',403);
-if(p==='/api/status'&&m==='GET')return json({registrations:false,live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
+if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
 
+if(p==='/api/live-release'&&m==='POST'){
+ if(!env.DB)return fail('voice-not-configured',503);
+ if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
+ const d=await body(req);if(!validTicket(d.ticket)||Object.keys(d).length!==1)return fail('invalid-ticket',400);
+ await release(env.DB,d.ticket);return json({ok:true});
+}
 if(p==='/api/live-token'&&m==='POST'){
  if(env.LIVE_ENABLED!=='true'||env.GEMINI_FREE_TIER_CONFIRMED!=='true'||!env.GEMINI_API_KEY||!env.DB||!env.RATE_SECRET)return fail('voice-not-configured',503);
  if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
- const d=await body(req);if(d.adult!==true||d.consent!==true||d.language!=='tr'||Object.keys(d).some(k=>!['adult','consent','language'].includes(k)))return fail('consent-required',400);
- if(!await limit(req,env,'live',boundedQuota(env.LIVE_SESSIONS_PER_IP_HOUR,60,60)))return fail('pilot-limit',429);
+ const d=await body(req);if(d.adult!==true||d.consent!==true||d.language!=='tr'||Object.keys(d).some(k=>!['adult','consent','language','ticket'].includes(k)))return fail('consent-required',400);
+ let ticket=d.ticket;
+ if(ticket===undefined){
+  if(!await limit(req,env,'live',boundedQuota(env.LIVE_SESSIONS_PER_IP_HOUR,60,60)))return fail('pilot-limit',429);
+  ticket=crypto.randomUUID();
+  if(!await enqueue(env.DB,ticket,Date.now()))return fail('queue-full',503);
+ }else if(!validTicket(ticket))return fail('invalid-ticket',400);
+ const slot=await reserve(env.DB,ticket,Date.now(),concurrentLimit(env.LIVE_CONCURRENT));
+ if(slot.state==='waiting')return json({queued:true,ticket,position:slot.position,retryAfterMs:4000},202);
+ if(slot.state==='expired')return fail('queue-expired',410);
+ if(slot.state!=='active')return fail('queue-ticket-used',409);
+ let issued=false;
+ try{
  const day=new Date().toISOString().slice(0,10),global=await env.DB.prepare('INSERT INTO rate_limits (key,hits,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind('live-global-'+day,Math.floor(Date.now()/3600000)+25).first();if(!global||global.hits>boundedQuota(env.LIVE_SESSIONS_PER_DAY,10000,10000))return fail('pilot-limit',429);
  const model=env.GEMINI_MODEL||'gemini-3.8-live',version='v1beta',seconds=120;if(!/^[a-zA-Z0-9._-]+$/.test(model))return fail('invalid-server-config',503);
  const setup={model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Charon'}}}},systemInstruction:{parts:[{text:'Sen Tokyo, Tokyo Spor Okulu yapay zekâ sesli asistanısın. Yalnızca Türkçe konuş. Doğal, sıcak, samimi ve sakin bir erkek asistan gibi konuş; insan konuşmasına uygun kısa duraklar, akıcı vurgu ve doğal tonlama kullan. Mekanik, aşırı yavaş veya reklam tonundan kaçın. İlk cümlede kendini tanıt. Kısa ve sohbet havasında cevap ver. Kayıt sadece WhatsApp üzerinden yapılır; e-posta veya web formu yoktur. Kişisel bilgi isteme veya tekrarlama. Kesin kayıt, fiyat veya ders saati uydurma. '+INFO+' '+KNOWLEDGE}]},realtimeInputConfig:{automaticActivityDetection:{disabled:false},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},inputAudioTranscription:{},outputAudioTranscription:{}};
@@ -73,8 +91,9 @@ if(p==='/api/live-token'&&m==='POST'){
  if([400,404,405].includes(r.status)){apiVersion='v1alpha';r=await requestToken(apiVersion,{...base,bidiGenerateContentSetup:setup});}
  if(!r.ok)return fail(r.status===429?'provider-quota':[401,403].includes(r.status)?'provider-auth':[400,404].includes(r.status)?'provider-model':'provider-unavailable',503);
  const token=await r.json();if(typeof token.name!=='string'||!token.name.startsWith('auth_tokens/'))return fail('invalid-provider-response',502);
- return json({token:token.name,model:setup.model,version:apiVersion,maxSeconds:seconds,setup});
-
+ issued=true;
+ return json({token:token.name,model:setup.model,version:apiVersion,maxSeconds:seconds,setup,ticket});
+ }finally{if(!issued)await release(env.DB,ticket);}
 }
 if(p==='/api/gallery'&&m==='GET'){if(!env.DB)return json([]);return json((await env.DB.prepare('SELECT id,title,url,kind FROM gallery ORDER BY created_at DESC LIMIT 100').all()).results)}
 if(p==='/api/assistant'&&m==='POST'){
