@@ -21,3 +21,7 @@ assert.match(assistant,/playClip\('greeting'\)/);assert.match(assistant,/await s
 assert.match(assistant,/fetch\('\/api\/assistant'/);assert.doesNotMatch(assistant,/function reply\(/);assert.match(worker,/identityAnswer\(q\)/);assert.match(worker,/voice:'Charon'/);assert.match(html,/tokyo-cloud-consent/);
 
 assert.match(assistant,/new TokyoLive/);assert.match(html,/tokyo-live-consent/);assert.match(worker,/liveConnectConstraints/);
+
+assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_IP_HOUR,15,60\)/);
+assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,100,10000\)/);
+console.log('Tokyo live application quota defaults verified');
