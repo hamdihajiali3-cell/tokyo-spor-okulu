@@ -1,6 +1,6 @@
 import {KNOWLEDGE, identityAnswer} from '../assets/js/tokyo-knowledge.mjs';
 const BRANCHES=['Karate','Kick Boks','Kung Fu','Taekwondo','Savunma Eğitimi','Kondisyon','Sayokan'];
-const INFO='Tokyo Dövüş Okulu Spor Kulübü. Branşlar: '+BRANCHES.join(', ')+'. Adres: Karşıyaka, Göztepe Mahallesi, Fedai Mustafa Sokak No: 3/A, Şehitkamil/Gaziantep. İletişim: +90 546 769 58 53. TikTok: @tokyo.spor.okulu. Kayıt başvuruları yalnızca WhatsApp üzerinden +90 546 769 58 53 numarasına yapılır. E-posta veya web formu ile kayıt yoktur. Ücretler, ders saatleri, yaş grupları ve kayıt şartları kulüpten teyit edilmelidir.';
+const INFO='Tokyo Dövüş Okulu Spor Kulübü. Branşlar: '+BRANCHES.join(', ')+'. Adres: Karşıyaka, Göztepe Mahallesi, Fedai Mustafa Sokak No: 3/A, Şehitkamil/Gaziantep. İletişim: Tokyo Dövüş Okulu, 05467695853. İletişim için kişi adı belirtme; yalnızca Tokyo Dövüş Okulu adını ve kulüp numarasını kullan. TikTok: @tokyo.spor.okulu. Kayıt başvuruları yalnızca WhatsApp üzerinden +90 546 769 58 53 numarasına yapılır. E-posta veya web formu ile kayıt yoktur. Ücretler, ders saatleri, yaş grupları ve kayıt şartları kulüpten teyit edilmelidir.';
 const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(message,status)=>json({error:message},status);
 async function digest(s){return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))}
