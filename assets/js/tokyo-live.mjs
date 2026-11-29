@@ -31,9 +31,8 @@ export class TokyoLive{
    await resumed;
    if(this.closed)return;
    if(this.ctx.state!=='running')throw Error('audio-context');
-   const res=await fetch('/api/live-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adult:true,consent:true,language:'tr'}),signal:this.abort.signal});
-   const data=await res.json();
-   if(!res.ok)throw Error(data.error||'live-unavailable');
+   for(const track of this.stream.getAudioTracks())track.enabled=false;
+   const data=await this.requestTicket();
    if(this.closed)return;
    if(!/^auth_tokens\//.test(data.token)||!/^models\/[\w.-]+$/.test(data.model)||!['v1alpha','v1beta'].includes(data.version))throw Error('invalid-token');
    const url=new URL('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.'+data.version+'.GenerativeService.BidiGenerateContentConstrained');
@@ -48,9 +47,40 @@ export class TokyoLive{
      await this.message(JSON.parse(text),data.maxSeconds);
     }).catch(()=>this.fail('live-message-error'));
    };
-   socket.onerror=()=>this.fail('live-network-error');
-   socket.onclose=e=>{if(!this.closed)this.fail('live-closed-'+e.code);};
+   socket.onerror=()=>{if(!this.closed)this.cb.state('connecting','Canlı bağlantı kontrol ediliyor…');};
+   socket.onclose=e=>{if(!this.closed)this.fail(/quota|resource.exhausted|rate.limit/i.test(e.reason||'')?'provider-quota':'live-closed-'+e.code);};
   }catch(e){if(!this.closed){this.stop();throw e;}}
+ }
+ async requestTicket(){
+  const deadline=Date.now()+180000;
+  for(;;){
+   if(this.closed)throw Error('cancelled');
+   if(Date.now()>=deadline)throw Error('queue-expired');
+   const payload={adult:true,consent:true,language:'tr',...(this.ticket?{ticket:this.ticket}:{})};
+   const res=await fetch('/api/live-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:this.abort.signal});
+   const data=await res.json();
+   if(typeof data.ticket==='string'&&/^[a-f0-9-]{36}$/i.test(data.ticket))this.ticket=data.ticket;
+   if(this.closed){this.releaseTicket();throw Error('cancelled');}
+   if(!res.ok)throw Error(data.error||'live-unavailable');
+   if(!data.queued)return data;
+   if(!this.ticket)throw Error('invalid-ticket');
+   this.cb.state('queued','Canlı görüşme sırası: '+Math.max(1,Number(data.position)||1)+'. Lütfen bekleyin; isterseniz iptal edebilirsiniz.');
+   await this.waitForSlot(Math.max(4000,Math.min(8000,Number(data.retryAfterMs)||4000))+Math.floor(Math.random()*800));
+  }
+ }
+ waitForSlot(ms){
+  const signal=this.abort.signal;
+  return new Promise((resolve,reject)=>{
+   if(signal.aborted){reject(Error('cancelled'));return;}
+   const stop=()=>{clearTimeout(timer);reject(Error('cancelled'));};
+   const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve();},ms);
+   signal.addEventListener('abort',stop,{once:true});
+  });
+ }
+ releaseTicket(){
+  if(!this.ticket)return;
+  const ticket=this.ticket;this.ticket=null;
+  void fetch('/api/live-release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket}),keepalive:true}).catch(()=>{});
  }
  send(value){if(!this.closed&&this.socket?.readyState===WebSocket.OPEN)this.socket.send(JSON.stringify(value));}
  async capture(){
@@ -72,9 +102,10 @@ export class TokyoLive{
   for(const track of this.stream.getAudioTracks())track.addEventListener('ended',()=>this.fail('microphone-ended'),{once:true});
  }
  async message(msg,maxSeconds){
-  if(msg.error){this.fail('live-provider-error');return;}
+  if(msg.error){this.fail(/quota|resource.exhausted|rate.limit/i.test(String(msg.error.message||msg.error.status||''))?'provider-quota':'live-provider-error');return;}
   if(msg.setupComplete&&!this.ready){
    clearTimeout(this.setupTimer);this.ready=true;
+   for(const track of this.stream.getAudioTracks())track.enabled=true;
    await this.capture();if(this.closed)return;
    this.cb.state('listening','Canlı bağlantı kuruldu. Dinliyorum…');
    this.sessionTimer=setTimeout(()=>this.fail('live-session-limit'),Math.min(120,Math.max(1,Number(maxSeconds)||120))*1000);
@@ -103,6 +134,7 @@ export class TokyoLive{
  stop(){
   if(this.closed)return;this.closed=true;this.ready=false;this.abort.abort();clearTimeout(this.setupTimer);clearTimeout(this.sessionTimer);this.clearAudio();
   if(this.socket){this.socket.onclose=null;this.socket.onerror=null;this.socket.onmessage=null;try{this.socket.close();}catch{}}
+  this.releaseTicket();
   for(const t of this.stream?.getTracks()||[])t.stop();
   if(this.processor?.port)this.processor.port.close();if(this.processor)this.processor.onaudioprocess=null;
   this.input?.disconnect();this.processor?.disconnect();this.mute?.disconnect();
