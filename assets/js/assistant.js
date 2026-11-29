@@ -1,6 +1,6 @@
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
-import {TokyoLive} from './tokyo-live.mjs?v=20';
+import {TokyoLive} from './tokyo-live.mjs?v=21';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -64,6 +64,7 @@ function update(state,message){
   legacyTalk.disabled=!!live||waiting;
   projection.setAttribute('aria-label',recording?action:'Tokyo ile konuş');
   stop.hidden=state==='idle';
+  stop.textContent=state==='queued'?'Beklemeyi iptal et':'Durdur';
 }
 
 function end(message=idleMessage){
@@ -230,7 +231,9 @@ textForm.addEventListener('submit',e=>{
 });
 function liveError(code){
  if(code==='live-session-limit')return 'Canlı görüşme süresi doldu. Yeniden başlatabilirsiniz.';
- if(code==='pilot-limit'||code==='provider-quota')return 'Canlı kullanım sınırına ulaşıldı. Daha sonra deneyin.';
+ if(code==='pilot-limit')return 'Saatlik veya günlük kullanım sınırına ulaşıldı. Daha sonra deneyin.';
+ if(code==='provider-quota')return 'Google canlı ses kapasitesi dolu. Bir süre sonra tekrar deneyin. WhatsApp ile iletişime geçebilirsiniz.';
+ if(code==='queue-full'||code==='queue-expired'||code==='queue-ticket-used')return 'Canlı görüşme sırası şu anda dolu veya süresi doldu. Daha sonra tekrar deneyin.';
  if(code==='voice-not-configured')return 'Canlı ses hizmeti sunucuda etkin değil.';
  if(code==='provider-auth'||code==='provider-model')return 'Canlı model veya API erişimi doğrulanamadı.';
  return 'Canlı bağlantı kurulamadı veya kesildi ('+String(code).replace(/[^a-zA-Z0-9-]/g,'').slice(0,60)+'). Soru-cevap seçeneğini kullanabilirsiniz.';
