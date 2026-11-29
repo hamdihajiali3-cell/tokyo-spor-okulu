@@ -23,5 +23,5 @@ assert.match(assistant,/fetch\('\/api\/assistant'/);assert.doesNotMatch(assistan
 assert.match(assistant,/new TokyoLive/);assert.match(html,/tokyo-live-consent/);assert.match(worker,/liveConnectConstraints/);
 
 assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_IP_HOUR,15,60\)/);
-assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,100,10000\)/);
+assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,10000,10000\)/);
 console.log('Tokyo live application quota defaults verified');
