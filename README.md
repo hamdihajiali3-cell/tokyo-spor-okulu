@@ -40,3 +40,7 @@ Gemini Live speechConfig içinde Charon erkek sesi açıkça seçilir. Türkçe,
 
 ## Termux / terminal üzerinden tek komutla kurulum
 Depoyu klonladıktan sonra `bash scripts/deploy-tokyo.sh` çalıştırın. Komut kulüp onayını ve ücretsiz katman koşullarını sorar, yalnızca Tokyo deposunda çalışır, D1 oluşturur veya var olanı kullanır, şemayı uygular, Gemini anahtarını Wrangler'ın gizli isteminden alır ve Charon canlı sesini açar. Yerel Cloudflare yapılandırması Git dışında tutulur. Canlı test zorunludur; anahtarları sohbete göndermeyin.
+
+## Ziyaretçi kapasitesi ve canlı ses kotası
+Statik sayfa, CSS ve JS Cloudflare Assets üzerinden sunulur; canlı ses kotası normal ziyaretçi ve WhatsApp bağlantılarını sınırlamaz. Tam ekran yerleşim mobil ve masaüstünde tarayıcı alanını kullanır.
+İsteğe bağlı olarak mevcut yerel Wrangler yapılandırmasının [vars] bölümüne LIVE_SESSIONS_PER_IP_HOUR ve LIVE_SESSIONS_PER_DAY eklenebilir (varsayılanlar sırasıyla 5 ve 20). Bu değerler token alma denemelerini sınırlar; eşzamanlı Gemini oturum kapasitesi değildir. Google AI Studio proje kotası ve ücret koşulları doğrulanmadan artırmayın. Sınırsız ses veya ücretli plana otomatik geçiş yapılmaz.
