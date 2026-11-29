@@ -6,7 +6,7 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "check": "node --check worker/index.js && node --check assets/js/site.js && node --check assets/js/assistant.js && node --check assets/js/registration.js && node --check assets/js/admin.js && node --check assets/js/microphone.js && node --check assets/js/tokyo-microphone.mjs && node --check assets/js/tokyo-microphone-worklet.js && node --check assets/asr/recognizer.mjs && node --check assets/asr/recognizer-worker.mjs && node scripts/check-experience.mjs && node --check assets/js/tokyo-audio-output.mjs && node --check assets/js/voice-test.mjs && node --test scripts/voice-output.test.mjs && node --check assets/js/tokyo-knowledge.mjs && node --test scripts/knowledge.test.mjs",
+    "check": "node --check worker/index.js && node --check assets/js/site.js && node --check assets/js/assistant.js && node --check assets/js/registration.js && node --check assets/js/admin.js && node --check assets/js/microphone.js && node --check assets/js/tokyo-microphone.mjs && node --check assets/js/tokyo-microphone-worklet.js && node --check assets/asr/recognizer.mjs && node --check assets/asr/recognizer-worker.mjs && node scripts/check-experience.mjs && node --check assets/js/tokyo-audio-output.mjs && node --check assets/js/voice-test.mjs && node --test scripts/voice-output.test.mjs && node --check assets/js/tokyo-knowledge.mjs && node --test scripts/knowledge.test.mjs && node --check assets/js/tokyo-live.mjs && node --test scripts/live.test.mjs",
     "deploy:setup": "bash scripts/deploy-tokyo.sh"
   },
   "devDependencies": {
