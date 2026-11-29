@@ -6,8 +6,8 @@ assert.match(site,/assistant\.showModal\(\);assistant\.dispatchEvent/,'Open sync
 assert.match(site,/dialog:not\(#assistant\)/,'No backdrop click closes assistant');
 assert.match(css,/height:100dvh;max-height:none/);assert.match(css,/animation:none!important;transition:none!important/);
 assert.match(base,/\.shell\{width:100%;max-width:none/);
-assert.match(html,/modulepreload[^>]+assistant\.js\?v=20/);
-assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=20"/);
+assert.match(html,/modulepreload[^>]+assistant\.js\?v=21/);
+assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=21"/);
 assert.match(assistant,/void listen\(session\)/);assert.match(assistant,/tokyo-stop-chime/);
 assert.match(headers,/\/assets\/asr\/model\/\*/);assert.match(worker,/public, max-age=3600/);
 console.log('Tokyo experience static regression checks passed');
@@ -25,3 +25,8 @@ assert.match(assistant,/new TokyoLive/);assert.match(html,/tokyo-live-consent/);
 assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_IP_HOUR,60,60\)/);
 assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,10000,10000\)/);
 console.log('Tokyo live application quota defaults verified');
+
+assert.match(worker,/reserve\(env\.DB,ticket,Date\.now\(\),concurrentLimit/);
+assert.match(worker,/\/api\/live-release/);
+assert.match(assistant,/Beklemeyi iptal et/);
+console.log('Tokyo live queue wiring verified');
