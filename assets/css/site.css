@@ -60,3 +60,9 @@ body{min-height:100vh;min-height:100dvh}
   .hero .visualcorner,.hero .visualtag{font-size:9px;letter-spacing:.09em}
   .hero .visualtag span{margin-top:3px;font-size:8px}
 }
+
+/* Full rectangular hero artwork, including its original border and captions. */
+.hero .visual:has(.hero-artwork){border:0;border-radius:0;background:none;box-shadow:none}
+.hero .visual:has(.hero-artwork)::before,.hero .visual:has(.hero-artwork)::after{display:none}
+.hero .visual .hero-artwork{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;clip-path:none;box-shadow:none;background:none}
+.hero .visual:has(.hero-artwork) .visualcorner,.hero .visual:has(.hero-artwork) .visualtag{display:none}
