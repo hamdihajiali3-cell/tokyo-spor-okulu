@@ -1,7 +1,7 @@
 // D1 serializes writes; reservation and capacity check happen in ONE SQL update.
 export const WAIT_MS=180000, LEASE_MS=240000, MAX_WAITING=200;
 export function concurrentLimit(value){
- const s=String(value??'');return /^[1-5]$/.test(s)?Number(s):5;
+ const s=String(value??'');return /^[1-8]$/.test(s)?Number(s):5;
 }
 export function validTicket(id){return typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);}
 export async function enqueue(db,id,now){

@@ -1,3 +1,4 @@
+import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
 import {TokyoLive} from './tokyo-live.mjs?v=21';
@@ -10,7 +11,7 @@ const faqReplies=[
   {clip:'contact',match:/telefon|iletişim|whatsapp|tiktok/,text:'Kulübe WhatsApp’tan yazabilir ya da iletişim bölümündeki telefon numarasını arayabilirsin.'},
   {clip:'programs',match:/branş|karate|boks|(?:kick|kik|ki)\s*box|kung\s*fu|kumfu|tae\s*kwondo|tek\s*vando|savunma|kondisyon|sayokan/,text:'Karate, kick boks, kung fu, tekvando ve Sayokan var. Savunma ve kondisyon dersleri de veriyoruz.'},
   {clip:'thanks',match:/teşekkür|sağ\s*ol/,text:'Rica ederim. Başka bir sorun varsa dinliyorum.'},
-  {clip:'greeting',match:/merhaba|selam|nasılsın|günaydın|iyi akşamlar/,text:'Selam, ben Tokyo. Antrenmanlar, branşlar ya da kayıt hakkında neyi merak ediyorsun?'},
+  {clip:'greeting',match:/^(?:merhaba|selam|nasılsın|günaydın|iyi akşamlar)[.!?]*$/,text:'Selam, ben Tokyo. Antrenmanlar, branşlar ya da kayıt hakkında neyi merak ediyorsun?'},
 ];
 const fallbackReply={clip:'fallback',text:'Bu konuda kesin bilgi veremem. İstersen dersleri, branşları ya da kayıt işlemlerini sorabilirsin.'};
 
@@ -24,10 +25,28 @@ const heardText=document.querySelector('#tokyo-heard');
 const cloudConsent=document.querySelector('#tokyo-cloud-consent');
 const liveConsent=document.querySelector('#tokyo-live-consent');
 const legacyTalk=document.querySelector('#tokyo-legacy-talk');
+const voiceOptions = tokyo.querySelector('.tokyo-options');
+const loopback = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const localPreview = loopback && new URLSearchParams(location.search).get('voice') !== 'live';
+if (voiceOptions && !localPreview) cloudConsent.closest('label').hidden = true;
+if (localPreview && voiceOptions) {
+  talk.hidden = true;
+  liveConsent.closest('label').hidden = true;
+  cloudConsent.closest('label').lastChild.textContent = ' Yerel önizlemede mikrofon sesimin bu cihazda işlenmesini kabul ediyorum.';
+  legacyTalk.textContent = 'Mikrofonu aç';
+}
 const textForm=document.querySelector('#tokyo-question-form');
 const textQuestion=document.querySelector('#tokyo-question');
 const microphone=new TokyoMicrophone();
-const output=new TokyoAudioOutput(microphone);
+const voiceAudio = new Audio();
+const output = new TokyoAudioOutput(microphone, voiceAudio);
+voiceAudio.addEventListener('playing', () => {
+  tokyo.dataset.clipPlaying = 'true';
+  tokyo.dispatchEvent(new CustomEvent('tokyo-hologram-voice', { detail: voiceAudio }));
+});
+for (const event of ['pause', 'ended', 'emptied', 'error']) {
+  voiceAudio.addEventListener(event, () => { delete tokyo.dataset.clipPlaying; });
+}
 const idleMessage='Canlı konuşmak için onay verip Canlı konuş düğmesine dokunun.';
 let live=null;
 let conversation=null;
@@ -36,6 +55,7 @@ let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
 let recentHistory=[];
+let lastLocalPlayback;
 
 function getRecognizer(){
   if(!recognizer){
@@ -70,6 +90,7 @@ function update(state,message){
 function end(message=idleMessage){
   live?.stop();live=null;
   conversation?.controller?.abort();
+  if (localPreview && voiceOptions && globalThis.speechSynthesis?.speaking) speechSynthesis.cancel();
   conversation=null;
   output.stop();
   microphone.release();
@@ -125,6 +146,10 @@ async function answer(session, manual=false){
     question=(await engine.transcribe(samples)).trim().toLocaleLowerCase('tr-TR');
   }catch(error){
     if(!current(session))return;
+    if (localPreview && voiceOptions && error.message === 'no-speech') {
+      void listen(session);
+      return;
+    }
     if(error.message!=='no-speech'){recognizer=undefined;recognizerReady=false;}
     await speakFailure(session,error.message==='no-speech'?'Ses duyamadım. Konuş düğmesine dokunup tekrar deneyin.':'Ses tanıma açılamadı. Konuş düğmesine dokunup tekrar deneyin.');
     return;
@@ -133,6 +158,10 @@ async function answer(session, manual=false){
   if(!question){
     heardText.textContent='';
     await speakFailure(session,'Sesi aldım ancak kelimeleri çözemedim. Türkçe tekrar deneyebilirsiniz.');
+    return;
+  }
+  if (localPreview && voiceOptions && isRecentPlayback(question)) {
+    void listen(session);
     return;
   }
   session.retried=false;
@@ -144,11 +173,59 @@ async function answer(session, manual=false){
   await respond(session,question,true);
 }
 
+function isRecentPlayback(question) {
+  if (!lastLocalPlayback || performance.now() - lastLocalPlayback.time > 8500) return false;
+  const heard = normalize(question);
+  const played = normalize(lastLocalPlayback.text);
+  if (heard.split(' ').length < 4) return false;
+  return heard === played || played.includes(heard);
+}
+
+async function speakLocal(text, reply) {
+  const synthesis = globalThis.speechSynthesis;
+  const voice = synthesis?.getVoices().find(item => item.localService && /^tr(?:-|$)/i.test(item.lang));
+  if (voice && text !== reply.text) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    await new Promise((resolve, reject) => {
+      utterance.onend = resolve;
+      utterance.onerror = reject;
+      synthesis.speak(utterance);
+    });
+    return text;
+  }
+  return await playClip(reply.clip) ? reply.text : null;
+}
+
 async function respond(session,question,voice){
   if(!current(session))return;
   update('thinking','Sorunuzu yanıtlıyorum…');
   if(!cloudConsent.checked){end('Çevrimiçi yanıt için onay kutusunu işaretleyip tekrar sorun.');cloudConsent.focus();return;}
   if(/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){end('Lütfen kişisel bilgi paylaşmadan tekrar sorun.');return;}
+  if (localPreview && voiceOptions) {
+    const reply = faqReplies.find(item => item.match.test(question)) || fallbackReply;
+    const text = localAnswer(question) || reply.text;
+    answerText.textContent = text;
+    update('speaking', 'Tokyo konuşuyor…');
+    try {
+      if (voice) {
+        const played = await speakLocal(text, reply);
+        if (played) {
+          lastLocalPlayback = { text: played, time: performance.now() };
+          await new Promise(resolve => setTimeout(resolve, 320));
+        }
+      }
+    } catch {
+      if (current(session)) end('Yanıt sesi oynatılamadı. Tekrar dokunabilirsiniz.');
+      return;
+    }
+    if (current(session)) {
+      if (voice) void listen(session);
+      else end('Yanıt hazır.');
+    }
+    return;
+  }
   let response;
   try{
     session.controller=new AbortController();
@@ -215,9 +292,14 @@ function activateLegacy(){
 }
 
 tokyo.addEventListener('tokyo-open',()=>{
+  if (voiceOptions) voiceOptions.open = false;
   lastTap=-Infinity;
   update('idle',idleMessage);
   answerText.textContent=faqReplies.find(item=>item.clip==='greeting').text;
+  if (localPreview && voiceOptions) {
+    lastLocalPlayback = { text: answerText.textContent, time: performance.now() };
+    globalThis.speechSynthesis?.getVoices();
+  }
   // Opening is synchronous. Play the existing Turkish male greeting in the
   // opening gesture, independently of ASR; a talk tap can interrupt it.
   void playClip('greeting').catch(()=>{
@@ -255,7 +337,31 @@ function activateLive(){
 }
 liveConsent.addEventListener('change',()=>{if(!liveConsent.checked&&live)end('Canlı görüşme kapatıldı.');});
 cloudConsent.addEventListener('change',()=>{if(!cloudConsent.checked&&conversation)end('Çevrimiçi görüşme kapatıldı.');});
-projection.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
+projection.addEventListener('click', () => {
+  if (conversation) {
+    activateLegacy();
+    return;
+  }
+  const consent = localPreview ? cloudConsent : liveConsent;
+  if (voiceOptions && !consent.checked) {
+    voiceOptions.open = true;
+
+    consent.focus();
+    return;
+  }
+  if (localPreview && voiceOptions) activateLegacy();
+  else activateLive();
+});
+if (voiceOptions) {
+  const consent = localPreview ? cloudConsent : liveConsent;
+  consent.addEventListener('change', () => {
+    if (!consent.checked || !voiceOptions.open) return;
+    voiceOptions.open = false;
+    projection.focus({ preventScroll: true });
+    if (localPreview) activateLegacy();
+    else activateLive();
+  });
+}
 talk.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
 legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>end('Görüşme sona erdi.'));

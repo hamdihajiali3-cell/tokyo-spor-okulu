@@ -1,0 +1,396 @@
+#assistant:has(.tokyo-wave-stage)::backdrop {
+  background: #09070bc4 !important;
+  backdrop-filter: blur(9px) !important;
+}
+
+#assistant[open][data-mode="voice"]:has(.tokyo-wave-stage) {
+  display: grid;
+  padding: 16px;
+}
+
+#assistant[data-mode="voice"] .tokyo-wave-stage {
+  --signal: #ee5066;
+  gap: 10px;
+  width: min(100%, 520px);
+  min-height: auto;
+  padding: 24px clamp(16px, 4vw, 32px);
+  border: 1px solid #f892a23b;
+  border-radius: 24px;
+  background: linear-gradient(150deg, #27151e, #110f15 72%);
+}
+
+#assistant[data-state="listening"] .tokyo-wave-stage { --signal: #f7b76b; }
+#assistant[data-state="speaking"] .tokyo-wave-stage { --signal: #ff8095; }
+
+#assistant .tokyo-wave-stage .tokyo-close { position: absolute; }
+#assistant .tokyo-wave-stage .tokyo-heading { text-shadow: none; }
+
+#assistant[data-mode="voice"] .tokyo-wave-stage .tokyo-projection {
+  width: 100%;
+  height: clamp(65px, 15dvh, 108px);
+  background: #0d0a11 !important;
+  border-radius: 14px;
+}
+
+#assistant .tokyo-wave-stage .tokyo-status { margin: 0; font-size: 13px; text-shadow: none; }
+#assistant .tokyo-wave-stage label.tokyo-status {
+  font-size: 11px;
+  color: #d4bfc5;
+  text-align: left;
+  align-self: stretch;
+}
+#assistant .tokyo-wave-stage input[type="checkbox"] { accent-color: #ff6479; }
+#assistant .tokyo-wave-stage #tokyo-question-form { flex-wrap: nowrap; width: 100%; }
+#assistant .tokyo-wave-stage #tokyo-question { flex: 1; min-width: 0; }
+#assistant .tokyo-wave-stage .tokyo-control { border: 1px solid #ef97a140; background: #211822; border-radius: 12px; }
+#assistant .tokyo-wave-stage #tokyo-talk { background: #a6233a; }
+
+#assistant .tokyo-wave-stage::before,
+#assistant .tokyo-wave-stage::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 17px;
+  pointer-events: none;
+}
+
+#assistant .tokyo-wave-stage::before {
+  --trim: #d7a46eaa;
+  background:
+    linear-gradient(var(--trim), var(--trim)) left top / 34px 1px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) left top / 1px 34px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) right top / 34px 1px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) right top / 1px 34px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) left bottom / 34px 1px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) left bottom / 1px 34px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) right bottom / 34px 1px no-repeat,
+    linear-gradient(var(--trim), var(--trim)) right bottom / 1px 34px no-repeat;
+}
+
+#assistant .tokyo-wave-stage::after {
+  inset: 13px;
+  border-radius: 12px;
+  --corner: linear-gradient(135deg, transparent 42%, #d7a46e 43% 56%, transparent 57%);
+  background: var(--corner) left top / 6px 6px no-repeat,
+              var(--corner) right top / 6px 6px no-repeat,
+              var(--corner) left bottom / 6px 6px no-repeat,
+              var(--corner) right bottom / 6px 6px no-repeat;
+}
+
+#assistant[data-mode="voice"] .tokyo-wave-stage .tokyo-projection {
+  background:
+    radial-gradient(ellipse, #40122080, transparent 68%),
+    repeating-linear-gradient(60deg, #c6758c19 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(-60deg, #c6758c19 0 1px, transparent 1px 17px),
+    #0d0a11 !important;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage {
+  width: min(100%, 485px);
+  gap: 8px;
+  padding-block: 18px;
+  background: #140a10;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(100%, 43svh, 290px);
+  height: auto;
+  aspect-ratio: 1024 / 1170;
+  overflow: hidden;
+  background: #110609 !important;
+}
+
+.tokyo-hologram-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#assistant:is([data-state="listening"], [data-state="speaking"]) .tokyo-hologram-art {
+  animation: tokyo-hologram-signal 1.7s ease-in-out infinite alternate;
+}
+
+@keyframes tokyo-hologram-signal {
+  to { filter: brightness(1.21); }
+}
+
+@media (max-height: 650px) {
+  #assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection { width: min(100%, 34svh); }
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(100%, 48svh, 315px);
+}
+#assistant[open][data-mode="voice"]:has(.tokyo-hologram-stage) {
+  display: block;
+  padding: 0;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage {
+  width: 100%;
+  min-height: 100%;
+  padding: max(22px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#assistant .tokyo-hologram-stage::before,
+#assistant .tokyo-hologram-stage::after { content: none; }
+
+#assistant .tokyo-hologram-stage .tokyo-close { position: fixed; }
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(100%, 48dvh, 465px);
+  background: transparent !important;
+  border-radius: 0;
+}
+
+#assistant .tokyo-hologram-stage #tokyo-question-form,
+#assistant .tokyo-hologram-stage label.tokyo-status {
+  width: min(100%, 470px);
+  align-self: center;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(94vw, 57dvh, 540px);
+}
+
+.tokyo-hologram-art {
+  mask-image: linear-gradient(90deg, transparent, black 17% 83%, transparent),
+              linear-gradient(180deg, transparent, black 5% 91%, transparent);
+  mask-composite: intersect;
+}
+
+@media (max-height: 640px) {
+  #assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+    width: min(94vw, 46dvh);
+  }
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  overflow: visible;
+  isolation: isolate;
+  margin-bottom: 16px;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::before,
+#assistant .tokyo-hologram-stage .tokyo-projection::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::before {
+  inset: 10% 10% -5%;
+  clip-path: polygon(11% 0, 89% 0, 58% 100%, 42% 100%);
+  background: radial-gradient(ellipse at 50% 96%, #ff761fa1, #ed2f314d 29%, transparent 73%);
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::after {
+  left: 23%;
+  right: 23%;
+  bottom: -6%;
+  height: 12%;
+  border: 1px solid #ffb177;
+  border-radius: 50%;
+  background: repeating-radial-gradient(ellipse, #ff65323b 1px, #ffb56f8a 3px, transparent 4px 12px);
+  box-shadow: 0 0 22px #ff4e3b7d, inset 0 0 20px #ff4e3b68;
+  transform: scaleY(.62);
+  z-index: -1;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  mask-image: linear-gradient(180deg, black 0% 90%, #0009 100%);
+  mask-composite: add;
+  filter: drop-shadow(0 0 10px #f7474a75);
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(94vw, 54dvh, 565px);
+  margin-top: 1px;
+  margin-bottom: 12px;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::before {
+  inset: -5% 2% 0;
+  clip-path: polygon(47% 0, 53% 0, 84% 100%, 16% 100%);
+  background: radial-gradient(ellipse at 50% 0, #ffd0a98e, #ff66315c 23%, #ed2f311c 56%, transparent 76%);
+}
+
+.tokyo-options {
+  width: min(100%, 470px);
+  text-align: center;
+}
+
+.tokyo-options summary {
+  width: fit-content;
+  min-height: 44px;
+  margin-inline: auto;
+  padding: 12px 15px;
+  color: #ffd8bd;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tokyo-options summary:focus-visible {
+  outline: 2px solid #ffad85;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.tokyo-options-content {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+#assistant .tokyo-options-content label.tokyo-status { justify-self: center; }
+
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  transform: translate3d(var(--hologram-x, 0px), var(--hologram-y, 0px), 0);
+  transition: transform 420ms ease-out;
+  filter: drop-shadow(0 0 13px #ff573a85);
+}
+
+#assistant[open] .tokyo-hologram-stage .tokyo-hologram-art {
+  animation: tokyo-projection-arrival .8s ease-out both;
+}
+
+#assistant[open]:is([data-state="listening"], [data-state="speaking"]) .tokyo-hologram-stage .tokyo-hologram-art {
+  animation: tokyo-hologram-signal 1.7s ease-in-out infinite alternate;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::after {
+  background: repeating-radial-gradient(ellipse, #ff653223 1px, #ffb56f94 3px, transparent 4px 12px);
+  box-shadow: 0 0 29px #ff4e3b97, 0 18px 32px #000a;
+  transform: translateX(var(--projection-x, 0px)) perspective(240px) rotateX(54deg);
+  transition: transform 420ms ease-out;
+}
+
+@keyframes tokyo-projection-arrival {
+  from { opacity: 0; clip-path: inset(0 0 96%); }
+  to { opacity: 1; clip-path: inset(0); }
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(96vw, 71dvh, 620px);
+  aspect-ratio: 720 / 675;
+  margin-bottom: 4px;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  mask-image: linear-gradient(180deg, black 0% 87%, transparent 100%);
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::after { display: none; }
+#assistant .tokyo-demo { justify-self: center; }
+
+#assistant .tokyo-hologram-stage .tokyo-projection::before {
+  inset: -8% 0 0;
+  clip-path: none;
+  background: radial-gradient(ellipse 10% 73% at 50% 0, #ffb87865, #ff633445 37%, #e62e321a 69%, transparent);
+}
+
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  mask-image: linear-gradient(180deg, black 0% 79%, #000d 90%, transparent 100%);
+}
+
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  opacity: .94;
+  filter: drop-shadow(0 0 9px #ff643989) drop-shadow(0 0 22px #f53b3845);
+  mix-blend-mode: screen;
+}
+
+#assistant:has(.tokyo-hologram-stage)::backdrop {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-projection::before {
+  inset: -8% 4% -2%;
+  background:
+    radial-gradient(ellipse 3% 2% at 50% 5%, #ffe0c1d9, #ff855a88 52%, transparent),
+    radial-gradient(ellipse 12% 77% at 50% 5%, #ffac6f70, #ff794434 32%, #ed503128 55%, transparent 89%),
+    radial-gradient(ellipse 26% 76% at 50% 7%, #fb795228, #ed59301b 49%, transparent 92%);
+  filter: blur(2px);
+  mix-blend-mode: screen;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage #tokyo-answer {
+  background: #4d17285c;
+  border: 1px solid #e9a99a28;
+}
+
+#assistant .tokyo-hologram-stage :is(.tokyo-heading, .tokyo-status, .tokyo-options summary) {
+  text-shadow: 0 1px 5px #17050a, 0 0 10px #17050a;
+}
+#assistant[data-mode="voice"] .tokyo-hologram-stage {
+  justify-content: center;
+}
+
+#assistant .tokyo-hologram-stage :is(.tokyo-close, .tokyo-options) {
+  display: none;
+}
+
+#assistant .tokyo-hologram-stage > :is(.tokyo-heading, .tokyo-status) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0 !important;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width: min(96vw, 87dvh, 700px);
+  margin: 0;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-options[open] {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100% - 32px), 410px);
+  transform: translate(-50%, -50%);
+  padding: 18px;
+  border: 1px solid #f892a263;
+  border-radius: 14px;
+  background: #200e18f7;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-options :is(summary, form, .tokyo-tools) {
+  display: none;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-options label.tokyo-status {
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-options input[type="checkbox"] {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+}
+
+#assistant .tokyo-hologram-stage .tokyo-options [hidden] {
+  display: none !important;
+}
+
+
+.orb.floating {
+  border-color: transparent;
+  box-shadow: 0 4px 18px #12060a80;
+}
+
+.orb.floating::after { content: none; }
+
+body:has(#assistant[open]) .orb.floating { visibility: hidden; }
