@@ -29,37 +29,37 @@ body{min-height:100vh;min-height:100dvh}
 @media(max-width:360px){.brand{gap:8px}.brand b{font-size:15px}.mark{width:36px;height:36px}.top>.pill{padding:9px 10px}.hero h1{font-size:clamp(42px,13vw,58px)}}
 @media(prefers-reduced-motion:reduce){.branch:before,.visual:before,.orb{animation:none!important}}
 
-/* Hero emblem: balanced spacing, uninterrupted background and readable labels. */
+/* Full-size Tokyo hero emblem: fill the panel rather than shrinking the logo. */
+.hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,2vw,40px)}
 .hero .visual{
-  --visual-height:clamp(410px,72svh,800px);
-  height:var(--visual-height);min-height:0;max-height:none;
-  min-width:0;padding:clamp(12px,2vw,24px);
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
-  gap:8px;isolation:isolate;
-  background:radial-gradient(ellipse at 50% 48%,#57212b 0%,#33171e 44%,#171218 73%,#101015 100%);
+  width:100%;height:auto;min-width:0;min-height:0;max-height:none;
+  aspect-ratio:1;align-self:center;padding:0;isolation:isolate;
+  display:grid;place-items:center;grid-template-columns:minmax(0,1fr);
+  background:radial-gradient(ellipse at 50% 48%,#67242d 0%,#451e27 54%,#29171f 78%,#171218 100%);
 }
 .hero .visual:before{
   inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;
-  background:radial-gradient(ellipse at center,#e43b4838 0%,#c42d3820 48%,transparent 78%);
+  background:radial-gradient(ellipse at center,#ed394b44 0%,#c42d3829 63%,transparent 100%);
   animation:none;z-index:0;pointer-events:none;
 }
 .hero .visual:after{z-index:1;opacity:.4}
 .hero .original-logo{
-  display:block;width:min(100%,520px,calc(var(--visual-height) - 106px));
+  display:block;position:relative;width:96%;max-width:none;
   height:auto;max-height:none;aspect-ratio:1;object-fit:contain;
-  border-radius:50%;clip-path:circle(50%);justify-self:center;align-self:center;
-  background:#000;z-index:2;box-shadow:none;
-  outline:1px solid #ffffff35;filter:drop-shadow(0 0 1px #ffffff40);
+  border-radius:50%;clip-path:none;justify-self:center;align-self:center;
+  background:#000;z-index:2;
+  box-shadow:0 0 30px #ff39496b,0 0 3px #ffffff80;
 }
 .hero .visualcorner,.hero .visualtag{
-  position:relative;inset:auto;z-index:3;max-width:100%;
-  line-height:1.3;overflow-wrap:anywhere;
+  position:absolute;z-index:3;max-width:calc(100% - 24px);
+  line-height:1.3;text-shadow:0 1px 5px #000,0 0 8px #000;
 }
-.hero .visualcorner{justify-self:end;align-self:start;text-align:right}
-.hero .visualtag{justify-self:start;align-self:end;text-align:left}
+.hero .visualcorner{top:clamp(10px,1.2vw,20px);right:clamp(10px,1.2vw,20px);text-align:right}
+.hero .visualtag{bottom:clamp(10px,1.2vw,20px);left:clamp(10px,1.2vw,20px)}
 @media(max-width:800px){
-  .hero .visual{--visual-height:clamp(260px,44svh,420px);padding:12px;gap:6px;border-radius:26px}
-  .hero .original-logo{width:min(100%,320px,calc(var(--visual-height) - 92px))}
-  .hero .visualcorner,.hero .visualtag{font-size:10px;letter-spacing:.1em}
-  .hero .visualtag span{margin-top:3px}
+  .hero{grid-template-columns:minmax(0,1fr);gap:20px}
+  .hero .visual{width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:1;border-radius:26px}
+  .hero .original-logo{width:96%;max-width:none;max-height:none}
+  .hero .visualcorner,.hero .visualtag{font-size:9px;letter-spacing:.09em}
+  .hero .visualtag span{margin-top:3px;font-size:8px}
 }
