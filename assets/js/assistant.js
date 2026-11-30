@@ -2,7 +2,7 @@ import {visitorRoute} from './tokyo-visitor-route.mjs?v=5';
 import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
-import {TokyoLive} from './tokyo-live.mjs?v=21';
+import {TokyoLive} from './tokyo-live.mjs?v=22';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},

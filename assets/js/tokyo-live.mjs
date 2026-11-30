@@ -11,14 +11,14 @@ export function decodePcm(data){
  return samples;
 }
 export class Resampler{
- constructor(rate){this.ratio=rate/16000;this.phase=0;this.sum=0;this.count=0;this.packet=[];}
+ constructor(rate,packetSize=1600){this.packetSize=packetSize;this.ratio=rate/16000;this.phase=0;this.sum=0;this.count=0;this.packet=[];}
  push(input,send){
-  for(const x of input){this.sum+=x;this.count++;this.phase+=1;if(this.phase>=this.ratio){this.phase-=this.ratio;this.packet.push(this.sum/this.count);this.sum=0;this.count=0;if(this.packet.length===1600){send(pcm16(this.packet));this.packet=[];}}}
+  for(const x of input){this.sum+=x;this.count++;this.phase+=1;if(this.phase>=this.ratio){this.phase-=this.ratio;this.packet.push(this.sum/this.count);this.sum=0;this.count=0;if(this.packet.length===this.packetSize){send(pcm16(this.packet));this.packet=[];}}}
  }
 }
 const to64=bytes=>btoa(String.fromCharCode(...bytes));
 export class TokyoLive{
- constructor(callbacks){this.cb=callbacks;this.closed=false;this.ready=false;this.nodes=new Set();this.nextTime=0;this.queue=Promise.resolve();this.abort=new AbortController();}
+ constructor(callbacks){this.cb=callbacks;this.closed=false;this.ready=false;this.nodes=new Set();this.nextTime=0;this.queue=Promise.resolve();this.abort=new AbortController();this.startupAudio=[];this.collectStartupAudio=false;}
  async start(){
   const Context=globalThis.AudioContext||globalThis.webkitAudioContext;
   if(!Context||!navigator.mediaDevices?.getUserMedia)throw Error('unsupported');
@@ -31,7 +31,8 @@ export class TokyoLive{
    await resumed;
    if(this.closed)return;
    if(this.ctx.state!=='running')throw Error('audio-context');
-   for(const track of this.stream.getAudioTracks())track.enabled=false;
+   this.collectStartupAudio = true;
+   this.captureReady = this.capture().then(() => null, error => error);
    const data=await this.requestTicket();
    if(this.closed)return;
    if(!/^auth_tokens\//.test(data.token)||!/^models\/[\w.-]+$/.test(data.model)||!['v1alpha','v1beta'].includes(data.version))throw Error('invalid-token');
@@ -64,6 +65,9 @@ export class TokyoLive{
    if(!res.ok)throw Error(data.error||'live-unavailable');
    if(!data.queued)return data;
    if(!this.ticket)throw Error('invalid-ticket');
+   this.collectStartupAudio = false;
+   this.startupAudio.length = 0;
+   for (const track of this.stream.getAudioTracks()) track.enabled = false;
    this.cb.state('queued','Canlı görüşme sırası: '+Math.max(1,Number(data.position)||1)+'. Lütfen bekleyin; isterseniz iptal edebilirsiniz.');
    await this.waitForSlot(Math.max(4000,Math.min(8000,Number(data.retryAfterMs)||4000))+Math.floor(Math.random()*800));
   }
@@ -83,14 +87,25 @@ export class TokyoLive{
   void fetch('/api/live-release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket}),keepalive:true}).catch(()=>{});
  }
  send(value){if(!this.closed&&this.socket?.readyState===WebSocket.OPEN)this.socket.send(JSON.stringify(value));}
+ microphonePacket(bytes) {
+  if (this.closed) return;
+  if (!this.ready) {
+   if (!this.collectStartupAudio) return;
+   // Keep at most one second while the approved session connects.
+   if (this.startupAudio.length >= 20) this.startupAudio.shift();
+   this.startupAudio.push(bytes);
+   return;
+  }
+  if (this.socket?.readyState !== WebSocket.OPEN) return;
+  if(this.socket.bufferedAmount>512000){this.fail('live-network-slow');return;}
+  this.send({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:to64(bytes)}}});
+ }
  async capture(){
-  const ctx=this.ctx;const resampler=new Resampler(ctx.sampleRate);
+  const ctx=this.ctx;
+  const resampler=new Resampler(ctx.sampleRate,800);
   const receive=samples=>{
-   if(!this.ready||this.closed||this.socket?.readyState!==WebSocket.OPEN)return;
-   resampler.push(samples,bytes=>{
-    if(this.socket.bufferedAmount>512000){this.fail('live-network-slow');return;}
-    this.send({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:to64(bytes)}}});
-   });
+   if (this.closed || (!this.ready && !this.collectStartupAudio)) return;
+   resampler.push(samples, bytes => this.microphonePacket(bytes));
   };
   if(ctx.audioWorklet&&globalThis.AudioWorkletNode){
    try{await ctx.audioWorklet.addModule(new URL('./tokyo-microphone-worklet.js?v=20',import.meta.url));if(this.closed)return;this.processor=new AudioWorkletNode(ctx,'tokyo-microphone',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});this.processor.port.onmessage=e=>receive(e.data);}catch(e){if(this.closed)return;}
@@ -104,12 +119,16 @@ export class TokyoLive{
  async message(msg,maxSeconds){
   if(msg.error){this.fail(/quota|resource.exhausted|rate.limit/i.test(String(msg.error.message||msg.error.status||''))?'provider-quota':'live-provider-error');return;}
   if(msg.setupComplete&&!this.ready){
-   clearTimeout(this.setupTimer);this.ready=true;
+   clearTimeout(this.setupTimer);
+   const captureError = await this.captureReady;
+   if (this.closed) return;
+   if (captureError) throw captureError;
+   this.ready = true;
+   this.collectStartupAudio = false;
    for(const track of this.stream.getAudioTracks())track.enabled=true;
-   await this.capture();if(this.closed)return;
+   for (const bytes of this.startupAudio.splice(0)) this.microphonePacket(bytes);
    this.cb.state('listening','Canlı bağlantı kuruldu. Dinliyorum…');
    this.sessionTimer=setTimeout(()=>this.fail('live-session-limit'),Math.min(120,Math.max(1,Number(maxSeconds)||120))*1000);
-   this.send({realtimeInput:{text:'Türkçe olarak kısa ve doğal biçimde kendini tanıt ve kullanıcıyı selamla.'}});
   }
   const content=msg.serverContent;if(!content)return;
   if(content.interrupted){this.clearAudio();this.cb.state('listening','Dinliyorum…');}
@@ -132,7 +151,7 @@ export class TokyoLive{
  clearAudio(){for(const n of this.nodes){n.onended=null;try{n.stop();}catch{}n.disconnect();}this.nodes.clear();this.nextTime=0;}
  fail(code){if(this.closed)return;this.stop();this.cb.error(code);}
  stop(){
-  if(this.closed)return;this.closed=true;this.ready=false;this.abort.abort();clearTimeout(this.setupTimer);clearTimeout(this.sessionTimer);this.clearAudio();
+  if(this.closed)return;this.closed=true;this.ready=false;this.collectStartupAudio=false;this.startupAudio.length=0;this.abort.abort();clearTimeout(this.setupTimer);clearTimeout(this.sessionTimer);this.clearAudio();
   if(this.socket){this.socket.onclose=null;this.socket.onerror=null;this.socket.onmessage=null;try{this.socket.close();}catch{}}
   this.releaseTicket();
   for(const t of this.stream?.getTracks()||[])t.stop();
