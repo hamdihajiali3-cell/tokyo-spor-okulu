@@ -1,3 +1,4 @@
+import {visitorRoute} from './tokyo-visitor-route.mjs?v=5';
 import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
@@ -26,8 +27,47 @@ const cloudConsent=document.querySelector('#tokyo-cloud-consent');
 const liveConsent=document.querySelector('#tokyo-live-consent');
 const legacyTalk=document.querySelector('#tokyo-legacy-talk');
 const voiceOptions = tokyo.querySelector('.tokyo-options');
+const routeLink = tokyo.querySelector('.tokyo-visitor-route');
+
+function showVisitorRoute(question) {
+  if (!routeLink) return;
+  const destination = visitorRoute(question);
+  routeLink.hidden = !destination;
+  if (!destination) {
+    routeLink.removeAttribute('href');
+    return;
+  }
+  routeLink.href = destination.href;
+  routeLink.textContent = destination.label;
+  routeLink.target = destination.href.startsWith('#') ? '_self' : '_blank';
+}
+
+routeLink?.addEventListener('click', () => tokyo.close());
+
+function openVisitorRoute(question) {
+  if (!tokyo.open || !routeLink) return false;
+  const route = visitorRoute(question);
+  if (!route) return false;
+  tokyo.close();
+  if (route.branch) {
+    const button = [...document.querySelectorAll('#cards [data-branch]')]
+      .find(item => item.dataset.branch === route.branch);
+    if (!button) {
+      location.assign('#kayit');
+      return true;
+    }
+    button.click();
+    const programLink = document.querySelector('#programLink');
+    programLink.href = route.href;
+    programLink.textContent = 'WhatsApp ile kayıt başvurusu';
+    return true;
+  }
+  location.assign(route.href);
+  return true;
+}
 const loopback = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-const localPreview = loopback && new URLSearchParams(location.search).get('voice') !== 'live';
+const voiceMode = new URLSearchParams(location.search).get('voice');
+const localPreview = loopback && (voiceMode === 'local' || (voiceMode !== 'live' && location.port !== '4175'));
 if (voiceOptions && !localPreview) cloudConsent.closest('label').hidden = true;
 if (localPreview && voiceOptions) {
   talk.hidden = true;
@@ -51,6 +91,7 @@ const idleMessage='Canlı konuşmak için onay verip Canlı konuş düğmesine d
 let live=null;
 let conversation=null;
 let hiddenTimer;
+let routeTimer;
 let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
@@ -88,6 +129,7 @@ function update(state,message){
 }
 
 function end(message=idleMessage){
+  clearTimeout(routeTimer);
   live?.stop();live=null;
   conversation?.controller?.abort();
   if (localPreview && voiceOptions && globalThis.speechSynthesis?.speaking) speechSynthesis.cancel();
@@ -204,6 +246,7 @@ async function respond(session,question,voice){
   if(!cloudConsent.checked){end('Çevrimiçi yanıt için onay kutusunu işaretleyip tekrar sorun.');cloudConsent.focus();return;}
   if(/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){end('Lütfen kişisel bilgi paylaşmadan tekrar sorun.');return;}
   if (localPreview && voiceOptions) {
+    if (openVisitorRoute(question)) return;
     const reply = faqReplies.find(item => item.match.test(question)) || fallbackReply;
     const text = localAnswer(question) || reply.text;
     answerText.textContent = text;
@@ -293,6 +336,7 @@ function activateLegacy(){
 
 tokyo.addEventListener('tokyo-open',()=>{
   if (voiceOptions) voiceOptions.open = false;
+  showVisitorRoute('');
   lastTap=-Infinity;
   update('idle',idleMessage);
   answerText.textContent=faqReplies.find(item=>item.clip==='greeting').text;
@@ -324,12 +368,39 @@ function activateLive(){
  if(!tokyo.open||live||conversation)return;
  if(!liveConsent.checked){status.textContent='Canlı görüşme için 18 yaş ve ses aktarımı onayını işaretleyin.';liveConsent.focus();return;}
  output.stop();microphone.release();answerText.textContent='';heardText.textContent='';
- let heard='',reply='',heardDone=false,replyDone=false;
+ let heard='',reply='',heardDone=false,replyDone=false, pendingRouteText='';
+ function routeAfterSpeech() {
+   clearTimeout(routeTimer);
+   if (live !== session || !pendingRouteText) return;
+   const question = pendingRouteText;
+   pendingRouteText = '';
+   if (openVisitorRoute(question)) heardDone = true;
+ }
  const session=new TokyoLive({
    state:(state,msg)=>{if(live===session)update(state,msg);},
-   heard:(part,finished)=>{if(live!==session)return;if(heardDone){heard='';heardDone=false;}heard+=part;heardDone=finished;heardText.textContent=heard;},
+   heard:(part, finished) => {
+     if (live !== session) return;
+     if (heardDone) {
+       heard = '';
+       heardDone = false;
+     }
+     heard += part;
+     heardText.textContent = heard;
+     pendingRouteText = heard;
+     clearTimeout(routeTimer);
+     if (finished) {
+       heardDone = true;
+       routeAfterSpeech();
+     } else {
+       routeTimer = setTimeout(routeAfterSpeech, 900);
+     }
+   },
    answer:(part,finished)=>{if(live!==session)return;if(replyDone){reply='';replyDone=false;}reply+=part;replyDone=finished;answerText.textContent=reply;},
-   turn:()=>{heardDone=true;replyDone=true;},
+   turn:() => {
+     heardDone = true;
+     replyDone = true;
+     routeAfterSpeech();
+   },
    error:code=>{if(live===session)end(liveError(code));}
  });
  live=session;update('connecting','Canlı bağlantı kuruluyor…');

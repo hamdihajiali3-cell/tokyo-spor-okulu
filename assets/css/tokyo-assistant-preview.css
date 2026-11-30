@@ -394,3 +394,20 @@
 .orb.floating::after { content: none; }
 
 body:has(#assistant[open]) .orb.floating { visibility: hidden; }
+
+#assistant .tokyo-visitor-route {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #2e111e;
+  border: 1px solid #ec899c80;
+}
+
+#assistant .tokyo-visitor-route[hidden] { display: none; }
