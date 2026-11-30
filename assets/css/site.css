@@ -63,3 +63,21 @@ body{min-height:100vh;min-height:100dvh}
   .hero .visualcorner,.hero .visualtag{font-size:9px;letter-spacing:.09em}
   .hero .visualtag span{margin-top:3px;font-size:8px}
 }
+
+/* Desktop: fit the full circular emblem inside the visible hero, with no clipping. */
+@media(min-width:801px){
+  .hero{
+    --desktop-visual-limit:max(240px,calc(100svh - 104px - clamp(44px,8vh,120px)));
+  }
+  .hero .visual{
+    width:100%;height:auto;aspect-ratio:1;
+    max-height:var(--desktop-visual-limit);min-height:0;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .hero .original-logo{
+    width:min(96%,calc(var(--desktop-visual-limit) - 16px));
+    height:auto;max-height:none;aspect-ratio:1;
+    object-fit:contain;border-radius:50%;
+    align-self:center;justify-self:center;
+  }
+}
