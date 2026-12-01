@@ -130,6 +130,14 @@ export class TokyoLive{
    this.cb.state('listening','Canlı bağlantı kuruldu. Dinliyorum…');
    this.sessionTimer=setTimeout(()=>this.fail('live-session-limit'),Math.min(120,Math.max(1,Number(maxSeconds)||120))*1000);
   }
+  const calls = msg.toolCall?.functionCalls;
+  if (Array.isArray(calls) && calls.length) {
+   const functionResponses = calls.filter(call => typeof call.id === 'string' && typeof call.name === 'string').map(call => {
+    const opened = call.name === 'open_tokyo_destination' && this.cb.navigate?.(call.args) === true;
+    return {id:call.id, name:call.name, response:{opened}};
+   });
+   if (functionResponses.length) this.send({toolResponse:{functionResponses}});
+  }
   const content=msg.serverContent;if(!content)return;
   if(content.interrupted){this.clearAudio();this.cb.state('listening','Dinliyorum…');}
   if(content.inputTranscription?.text)this.cb.heard(content.inputTranscription.text,!!content.inputTranscription.finished);

@@ -54,6 +54,19 @@ async function serveAudio(request,assets){
   return new Response(bytes.slice(start,end+1),{status:206,headers});
 }
 
+const navigationTools = [{functionDeclarations:[{
+  name:'open_tokyo_destination',
+  description:'Yalnızca ziyaretçi bir yerin açılmasını isterse veya açıkça kayıt olmak istediğini söylerse doğru Tokyo sayfasını, branş kartını, haritayı, WhatsApp veya TikTok hesabını aç. Salt bilgi sorularında kullanma. Kayıt branşı belirtilmemişse registration seç.',
+  parameters:{
+    type:'OBJECT',
+    properties:{
+      destination:{type:'STRING',enum:['registration','branch','maps','whatsapp','tiktok']},
+      branch:{type:'STRING',enum:['Karate','Kick Boks','Kung Fu','Taekwondo','Savunma Eğitimi','Kondisyon','Sayokan']},
+    },
+    required:['destination'],
+  },
+}]}];
+
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if((m==='GET'||m==='HEAD')&&/^\/assets\/audio\/tokyo\/[a-z-]+\.mp3$/.test(p))return serveAudio(req,env.ASSETS);if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
 if(m!=='GET'&&req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('Geçersiz kaynak',403);
 if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
@@ -82,9 +95,10 @@ if(p==='/api/live-token'&&m==='POST'){
  try{
  const day=new Date().toISOString().slice(0,10),global=await env.DB.prepare('INSERT INTO rate_limits (key,hits,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind('live-global-'+day,Math.floor(Date.now()/3600000)+25).first();if(!global||global.hits>boundedQuota(env.LIVE_SESSIONS_PER_DAY,10000,10000))return fail('pilot-limit',429);
  const model=env.GEMINI_MODEL||'gemini-3.8-live',version='v1beta',seconds=120;if(!/^[a-zA-Z0-9._-]+$/.test(model))return fail('invalid-server-config',503);
- const setup={model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Charon'}}}},systemInstruction:{parts:[{text:'Sen Tokyo, Tokyo Spor Okulu yapay zekâ sesli asistanısın. Yalnızca Türkçe konuş. Doğal, sıcak, samimi ve sakin bir erkek asistan gibi konuş; insan konuşmasına uygun kısa duraklar, akıcı vurgu ve doğal tonlama kullan. Mekanik, aşırı yavaş veya reklam tonundan kaçın. İlk cümlede kendini tanıt. Kısa ve sohbet havasında cevap ver. Kayıt sadece WhatsApp üzerinden yapılır; e-posta veya web formu yoktur. Kişisel bilgi isteme veya tekrarlama. Kesin kayıt, fiyat veya ders saati uydurma. '+INFO+' '+KNOWLEDGE}]},realtimeInputConfig:{automaticActivityDetection:{disabled:false,silenceDurationMs:350},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},inputAudioTranscription:{},outputAudioTranscription:{}};
+ const setup={model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Charon'}}}},systemInstruction:{parts:[{text:'Sen Tokyo, Tokyo Spor Okulu yapay zekâ sesli asistanısın. Yalnızca Türkçe konuş. Doğal, sıcak, samimi ve sakin bir erkek asistan gibi konuş; insan konuşmasına uygun kısa duraklar, akıcı vurgu ve doğal tonlama kullan. Mekanik, aşırı yavaş veya reklam tonundan kaçın. İlk cümlede kendini tanıt. Kısa ve sohbet havasında cevap ver. Ziyaretçi bir hedefi açmanı isterse veya kayıt olmak istediğini söylerse cevap vermeden open_tokyo_destination aracını çağır. Kayıt için branş adı verildiyse branch seç. Sadece bilgi istiyorsa aracı çağırma. Kayıt sadece WhatsApp üzerinden yapılır; e-posta veya web formu yoktur. Kişisel bilgi isteme veya tekrarlama. Kesin kayıt, fiyat veya ders saati uydurma. '+INFO+' '+KNOWLEDGE}]},realtimeInputConfig:{automaticActivityDetection:{disabled:false,silenceDurationMs:350},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},inputAudioTranscription:{},outputAudioTranscription:{}};
+ setup.tools = navigationTools;
  const now=Date.now();
- const constraints={model:setup.model,config:{responseModalities:setup.generationConfig.responseModalities,speechConfig:setup.generationConfig.speechConfig,systemInstruction:setup.systemInstruction,realtimeInputConfig:setup.realtimeInputConfig,inputAudioTranscription:{},outputAudioTranscription:{}}};
+ const constraints={model:setup.model,config:{responseModalities:setup.generationConfig.responseModalities,speechConfig:setup.generationConfig.speechConfig,systemInstruction:setup.systemInstruction,realtimeInputConfig:setup.realtimeInputConfig,tools:setup.tools,inputAudioTranscription:{},outputAudioTranscription:{}}};
  const base={uses:1,expireTime:new Date(now+180000).toISOString(),newSessionExpireTime:new Date(now+60000).toISOString()};
  const requestToken=(v,payload)=>fetch('https://generativelanguage.googleapis.com/'+v+'/auth_tokens',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'content-type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
  let apiVersion=version,r=await requestToken(version,{...base,liveConnectConstraints:constraints});

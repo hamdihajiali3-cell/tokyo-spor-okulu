@@ -39,3 +39,20 @@ export function visitorRoute(question) {
   }
   return null;
 }
+
+const destinationCommands = Object.freeze({
+  registration: 'Kaydı aç',
+  maps: 'Konumu aç',
+  whatsapp: 'WhatsApp’ı aç',
+  tiktok: 'TikTok’u aç',
+});
+
+export function visitorRouteFromAction(args) {
+  const destination = args?.destination;
+  if (typeof destination !== 'string') return null;
+  if (destination === 'branch') {
+    const branch = CLUB.branches.find(name => normalize(name) === normalize(args.branch ?? ''));
+    return visitorRoute(branch ? branch + ' için kayıt olmak istiyorum' : 'Kaydı aç');
+  }
+  return Object.hasOwn(destinationCommands, destination) ? visitorRoute(destinationCommands[destination]) : null;
+}

@@ -1,8 +1,8 @@
-import {visitorRoute} from './tokyo-visitor-route.mjs?v=5';
+import {visitorRoute, visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=6';
 import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
-import {TokyoLive} from './tokyo-live.mjs?v=22';
+import {TokyoLive} from './tokyo-live.mjs?v=23';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -45,9 +45,11 @@ function showVisitorRoute(question) {
 routeLink?.addEventListener('click', () => tokyo.close());
 
 function openVisitorRoute(question) {
-  if (!tokyo.open || !routeLink) return false;
-  const route = visitorRoute(question);
-  if (!route) return false;
+  return openVisitorDestination(visitorRoute(question));
+}
+
+function openVisitorDestination(route) {
+  if (!tokyo.open || !routeLink || !route) return false;
   tokyo.close();
   if (route.branch) {
     const button = [...document.querySelectorAll('#cards [data-branch]')]
@@ -377,6 +379,12 @@ function activateLive(){
    if (openVisitorRoute(question)) heardDone = true;
  }
  const session=new TokyoLive({
+   navigate:args=>{
+     const route = visitorRouteFromAction(args);
+     if (live !== session || !tokyo.open || !route) return false;
+     queueMicrotask(() => { if (live === session) openVisitorDestination(route); });
+     return true;
+   },
    state:(state,msg)=>{if(live===session)update(state,msg);},
    heard:(part, finished) => {
      if (live !== session) return;
