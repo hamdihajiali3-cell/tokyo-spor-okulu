@@ -1,4 +1,4 @@
-import {visitorRoute, visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=6';
+import {visitorRoute, visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=7';
 import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';

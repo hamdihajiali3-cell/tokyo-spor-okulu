@@ -27,3 +27,11 @@ test('explicit Turkish navigation opens fixed public destinations', () => {
   assert.equal(visitorRoute('TikTok hesabınız var mı?'), null);
   assert.equal(visitorRoute('TikTok’u açma'), null);
 });
+
+test('each branch card can be opened without saying registration', () => {
+  for (const branch of CLUB.branches) {
+    assert.equal(visitorRoute(branch + ' kartını aç')?.branch, branch);
+  }
+  assert.equal(visitorRoute('Karateyi aç')?.branch, 'Karate');
+  assert.equal(visitorRoute('Karate hakkında bilgi verir misin?'), null);
+});

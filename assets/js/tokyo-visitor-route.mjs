@@ -13,8 +13,12 @@ const branches = [
 export function visitorRoute(question) {
   const text = normalize(question);
   if (/\b(?:istemiyorum|gerek yok|iptal et|acma|acmayin|acmamani)\b/.test(text)) return null;
-  if (/\b(?:kayit\w*|kaydi|basvur\w*|uye olmak|yazilmak|yazilayim)\b/.test(text)) {
-    const matches = branches.filter(([pattern]) => pattern.test(text));
+  const asksToOpen = /\b(?:ac\b|acin\b|acar misin|acabilir misin|git\w*|gotur\w*|yonlendir\w*|goster\w*)\b/.test(text);
+  const matches = branches.filter(([pattern]) => pattern.test(text));
+  const wantsRegistration = /\b(?:kayit\w*|kaydi|basvur\w*|uye olmak|yazilmak|yazilayim)\b/.test(text);
+  const wantsBranchCard = asksToOpen && matches.length > 0;
+  if (wantsRegistration || wantsBranchCard) {
+
     if (matches.length !== 1 || /\b(?:formu|sayfasi|sayfasini|bolumu|bolumunu)\b/.test(text)) {
       return {href:'#kayit', label:'Kayıt bölümünü aç'};
     }
@@ -30,7 +34,7 @@ export function visitorRoute(question) {
     maps.searchParams.set('query',CLUB.address);
     return {href:maps.href, label:'Haritada aç'};
   }
-  const asksToOpen = /\b(?:ac|acar misin|acabilir misin|git\w*|gotur\w*|yonlendir\w*|goster\w*)\b/.test(text);
+
   if (asksToOpen && /\b(?:tik\s*tok|tiktok)\w*\b/.test(text)) {
     return {href:'https://www.tiktok.com/@tokyo.spor.okulu', label:'TikTok’u aç'};
   }
