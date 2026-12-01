@@ -415,3 +415,15 @@ body:has(#assistant[open]) .orb.floating { visibility: hidden; }
 #assistant[data-state="connecting"] .tokyo-hologram-stage .tokyo-hologram-art {
   filter: brightness(1.12) drop-shadow(0 0 18px #ff7944a0);
 }
+
+.registration-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.registration-choices .pill {
+  min-height: 44px;
+  text-align: start;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CLUB } from '../assets/js/tokyo-knowledge.mjs';
-import { visitorRoute } from '../assets/js/tokyo-visitor-route.mjs';
+import { visitorRoute, visitorRouteFromAction } from '../assets/js/tokyo-visitor-route.mjs';
 
 test('Turkish registration routes to the chosen branch card and prepares a WhatsApp message', () => {
   for (const branch of CLUB.branches) {
@@ -33,5 +33,7 @@ test('each branch card can be opened without saying registration', () => {
     assert.equal(visitorRoute(branch + ' kartını aç')?.branch, branch);
   }
   assert.equal(visitorRoute('Karateyi aç')?.branch, 'Karate');
+  assert.equal(visitorRoute('Karate kayıt sayfasını aç')?.branch, 'Karate');
+  assert.equal(visitorRouteFromAction({destination:'registration',branch:'Karate'})?.branch, 'Karate');
   assert.equal(visitorRoute('Karate hakkında bilgi verir misin?'), null);
 });

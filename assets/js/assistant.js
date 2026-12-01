@@ -1,4 +1,4 @@
-import {visitorRoute, visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=7';
+import {visitorRoute, visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=8';
 import {localAnswer, normalize} from './tokyo-knowledge.mjs';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
@@ -48,25 +48,48 @@ function openVisitorRoute(question) {
   return openVisitorDestination(visitorRoute(question));
 }
 
+function openRegistrationCard(route) {
+  const button = [...document.querySelectorAll('#cards [data-branch]')]
+    .find(item => item.dataset.branch === route.branch);
+  if (!button) return false;
+  button.click();
+  const programLink = document.querySelector('#programLink');
+  programLink.href = route.href;
+  programLink.textContent = 'WhatsApp ile kayıt başvurusu';
+  return true;
+}
+
+function showRegistrationChoices() {
+  const chooser = document.querySelector('#registration-chooser');
+  if (!chooser) return false;
+  const choices = chooser.querySelector('.registration-choices');
+  if (!choices.childElementCount) {
+    for (const card of document.querySelectorAll('#cards [data-branch]')) {
+      const branch = card.dataset.branch;
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'pill';
+      option.textContent = branch;
+      option.addEventListener('click', () => {
+        chooser.close();
+        openRegistrationCard(visitorRoute(branch + ' için kayıt olmak istiyorum'));
+      });
+      choices.append(option);
+    }
+  }
+  chooser.showModal();
+  return true;
+}
+
 function openVisitorDestination(route) {
   if (!tokyo.open || !routeLink || !route) return false;
   tokyo.close();
-  if (route.branch) {
-    const button = [...document.querySelectorAll('#cards [data-branch]')]
-      .find(item => item.dataset.branch === route.branch);
-    if (!button) {
-      location.assign('#kayit');
-      return true;
-    }
-    button.click();
-    const programLink = document.querySelector('#programLink');
-    programLink.href = route.href;
-    programLink.textContent = 'WhatsApp ile kayıt başvurusu';
-    return true;
-  }
+  if (route.branch) return openRegistrationCard(route) || showRegistrationChoices();
+  if (route.href === '#kayit') return showRegistrationChoices();
   location.assign(route.href);
   return true;
 }
+
 const loopback = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const voiceMode = new URLSearchParams(location.search).get('voice');
 const localPreview = loopback && (voiceMode === 'local' || (voiceMode !== 'live' && location.port !== '4175'));

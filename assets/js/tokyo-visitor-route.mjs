@@ -19,7 +19,7 @@ export function visitorRoute(question) {
   const wantsBranchCard = asksToOpen && matches.length > 0;
   if (wantsRegistration || wantsBranchCard) {
 
-    if (matches.length !== 1 || /\b(?:formu|sayfasi|sayfasini|bolumu|bolumunu)\b/.test(text)) {
+    if (matches.length !== 1) {
       return {href:'#kayit', label:'Kayıt bölümünü aç'};
     }
     const [, branch] = matches[0];
@@ -54,7 +54,7 @@ const destinationCommands = Object.freeze({
 export function visitorRouteFromAction(args) {
   const destination = args?.destination;
   if (typeof destination !== 'string') return null;
-  if (destination === 'branch') {
+  if (destination === 'branch' || (destination === 'registration' && args.branch)) {
     const branch = CLUB.branches.find(name => normalize(name) === normalize(args.branch ?? ''));
     return visitorRoute(branch ? branch + ' için kayıt olmak istiyorum' : 'Kaydı aç');
   }
