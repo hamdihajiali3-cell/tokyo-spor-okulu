@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import worker from '../worker/index.js';
+
+const origin = 'https://tokyosporokulu.com.tr';
+const token = 'test-only-admin-token-at-least-32-chars';
+const env = { ADMIN_TOKEN: token };
+const request = (path, options) => worker.fetch(new Request(origin + path, options), env);
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('admin requests require authorization and sensitive responses prohibit caching', async () => {
+  const response = await request('/api/admin/registrations');
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal((await request('/api/admin/registrations', {
+    headers: { Authorization: 'Bearer ' + token },
+  })).status, 503);
+});
+
+test('admin writes require the site origin', async () => {
+  for (const headers of [{}, { Origin: origin, 'Sec-Fetch-Site': 'cross-site' }]) {
+    assert.equal((await request('/api/admin/gallery', {
+      method: 'POST', headers: { ...headers, Authorization: 'Bearer ' + token },
+    })).status, 403);
+  }
+  assert.equal((await request('/api/admin/gallery', {
+    method: 'POST', headers: { Origin: origin, Authorization: 'Bearer ' + token },
+  })).status, 503);
+});
+
+test('assistant validates JSON objects and bounds streamed UTF-8 input', async () => {
+  const ask = (body, contentType = 'application/json') => request('/api/assistant', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': contentType }, body,
+  });
+  for (const body of ['null', '[]', '{"question":', JSON.stringify({ question: 'ş'.repeat(9_000) })]) {
+    assert.equal((await ask(body)).status, 400);
+  }
+  const valid = JSON.stringify({ consent: true, question: 'Branşlar nelerdir?' });
+  assert.equal((await ask(valid, 'text/plain')).status, 400);
+  assert.equal((await ask(valid, 'application/json; charset=utf-8')).status, 503);
+});
+
+test('default configuration keeps cloud services and web registrations disabled', async () => {
+  const config = await read('wrangler.toml');
+  for (const setting of ['AI_ENABLED', 'LIVE_ENABLED', 'TTS_ENABLED']) {
+    assert.match(config, new RegExp('^' + setting + ' = "false"$', 'm'));
+  }
+  const setup = await read('scripts/deploy-tokyo.sh');
+  assert.doesNotMatch(setup, /LIVE_ENABLED.*true/);
+  const result = await (await request('/api/status')).json();
+  for (const key of ['ai', 'live', 'tts', 'registrations']) assert.equal(result[key], false);
+  assert.equal((await request('/api/registrations', { method: 'POST' })).status, 410);
+});
+
+test('static policy supports Turkish audio without inline scripts or fallback admin credentials', async () => {
+  const [headers, index, admin] = await Promise.all(['_headers', 'index.html', 'admin.html'].map(read));
+  assert.match(headers, /script-src 'self' 'wasm-unsafe-eval' /);
+  assert.match(headers, /media-src 'self' blob:/);
+  assert.match(headers, /\/admin\s+Cache-Control: no-store/);
+  assert.doesNotMatch(index, /\son(?:load|error)=/);
+  assert.doesNotMatch(headers, /generativelanguage/);
+  assert.match(admin, /<input type="password" id="adminKey"/);
+  assert.doesNotMatch(admin, /name="key"/);
+});

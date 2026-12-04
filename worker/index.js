@@ -2,11 +2,37 @@ import {enqueue,reserve,release,validTicket,concurrentLimit} from './live-queue.
 import {KNOWLEDGE, identityAnswer} from '../assets/js/tokyo-knowledge.mjs';
 const BRANCHES=['Karate','Kick Boks','Kung Fu','Taekwondo','Savunma Eğitimi','Kondisyon','Sayokan'];
 const INFO='Tokyo Dövüş Okulu Spor Kulübü. Branşlar: '+BRANCHES.join(', ')+'. Adres: Karşıyaka, Göztepe Mahallesi, Fedai Mustafa Sokak No: 3/A, Şehitkamil/Gaziantep. İletişim: Tokyo Dövüş Okulu, 05467695853. İletişim için kişi adı belirtme; yalnızca Tokyo Dövüş Okulu adını ve kulüp numarasını kullan. TikTok: @tokyo.spor.okulu. Kayıt başvuruları yalnızca WhatsApp üzerinden +90 546 769 58 53 numarasına yapılır. E-posta veya web formu ile kayıt yoktur. Ücretler, ders saatleri, yaş grupları ve kayıt şartları kulüpten teyit edilmelidir.';
-const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'microphone=(), camera=(), geolocation=()','Strict-Transport-Security':'max-age=31536000'}});
 const fail=(message,status)=>json({error:message},status);
 async function digest(s){return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))}
 async function auth(req,env){if(!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<32)return false;const a=req.headers.get('Authorization')||'';if(!a.startsWith('Bearer ')||a.length>1024)return false;const x=await digest(a.slice(7)),y=await digest(env.ADMIN_TOKEN);let n=0;for(let i=0;i<x.length;i++)n|=x[i]^y[i];return n===0}
-async function body(req){if(!req.headers.get('Content-Type')?.includes('application/json'))throw Error('JSON gerekli');const raw=await req.text();if(raw.length>4000)throw Error('İstek çok büyük');return JSON.parse(raw)}
+async function body(req) {
+  const maxBytes = 16_384;
+  const mediaType = req.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (mediaType !== 'application/json' || !req.body || Number(req.headers.get('Content-Length')) > maxBytes) {
+    throw Error('Geçersiz JSON isteği');
+  }
+  const reader = req.body.getReader();
+  const buffer = new Uint8Array(maxBytes);
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > maxBytes) {
+        await reader.cancel();
+        throw Error('İstek çok büyük');
+      }
+      buffer.set(value, size);
+      size += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, size)));
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('JSON nesnesi gerekli');
+  return data;
+}
 async function limit(req,env,kind,max){if(!env.DB||!env.RATE_SECRET)return false;const bucket=Math.floor(Date.now()/3600000);const bytes=await digest(env.RATE_SECRET+'|'+(req.headers.get('CF-Connecting-IP')||'unknown')+'|'+kind+'|'+bucket);const key=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');const n=await env.DB.prepare('INSERT INTO rate_limits (key,hits,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind(key,bucket+1).first();await env.DB.prepare('DELETE FROM rate_limits WHERE expires <= ?').bind(bucket).run();return n&&n.hits<=max}
 // Deployment variables may be adjusted after checking the provider quota; safe defaults remain in effect.
 function boundedQuota(value,fallback,max){const s=String(value??'');if(!/^\d+$/.test(s))return fallback;const n=Number(s);return Number.isSafeInteger(n)&&n>=1&&n<=max?n:fallback;}
@@ -128,8 +154,8 @@ if(p==='/api/assistant'&&m==='POST'){
  }
  if(!answer)return fail('online-unavailable',503);
  let audio=null;
- // Only the generated public-facing reply, never the microphone or raw question,
- // is sent to Gemini. Enable separately after the owner verifies account costs.
+ // Only the generated reply (which may reflect the question), never the microphone,
+ // is sent to Gemini. Enable separately after confirming data handling, transfer rules and account terms.
  if(d.voice===true&&env.TTS_ENABLED==='true'&&env.GEMINI_API_KEY&&env.DB&&env.RATE_SECRET){
    if(await limit(req,env,'tts',15)&&await dailyLimit(env,'tts',60)){
      try{audio=await charonSpeech(answer,env)}catch{}
@@ -139,7 +165,9 @@ if(p==='/api/assistant'&&m==='POST'){
 }
 if(p==='/api/registrations'&&m==='POST')return fail('Başvurular yalnızca WhatsApp üzerinden alınır.',410);
 if(p==='/api/voice'&&m==='POST')return fail('Ses için Gemini Live kullanılır.',410);
-if(p.startsWith('/api/admin/')){if(!await auth(req,env))return fail('Yetkisiz',401);if(!env.DB)return fail('Veritabanı hazır değil',503);
+if(p.startsWith('/api/admin/')){
+if(!['GET','HEAD'].includes(m)&&(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site'))return fail('Geçersiz kaynak',403);
+if(!await auth(req,env))return fail('Yetkisiz',401);if(!env.DB)return fail('Veritabanı hazır değil',503);
 if(p==='/api/admin/registrations'&&m==='GET')return json((await env.DB.prepare('SELECT id,name,phone,branch,status,created_at FROM registrations ORDER BY created_at DESC LIMIT 200').all()).results);
 if(p==='/api/admin/gallery'&&m==='GET')return json((await env.DB.prepare('SELECT * FROM gallery ORDER BY created_at DESC LIMIT 200').all()).results);
 if(p==='/api/admin/gallery'&&m==='POST'){const d=await body(req);if(typeof d.title!=='string'||!d.title.trim()||d.title.length>100||typeof d.url!=='string'||d.url.length>500||!['image','video'].includes(d.kind))return fail('Geçersiz galeri bilgisi',400);const url=new URL(d.url);if(url.protocol!=='https:'||url.username||url.password)return fail('HTTPS gerekli',400);await env.DB.prepare('INSERT INTO gallery (id,title,url,kind) VALUES (?,?,?,?)').bind(crypto.randomUUID(),d.title.trim(),url.href,d.kind).run();return json({ok:true},201)}
