@@ -1,3 +1,4 @@
+import {isAdult,betaApproved} from './beta-access.mjs';
 import {enqueue,reserve,release,validTicket,concurrentLimit} from './live-queue.mjs';
 import {KNOWLEDGE, identityAnswer} from '../assets/js/tokyo-knowledge.mjs';
 const BRANCHES=['Karate','Kick Boks','Kung Fu','Taekwondo','Savunma Eğitimi','Kondisyon','Sayokan'];
@@ -56,7 +57,7 @@ async function serveAudio(request,assets){
 
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if((m==='GET'||m==='HEAD')&&/^\/assets\/audio\/tokyo\/[a-z-]+\.mp3$/.test(p))return serveAudio(req,env.ASSETS);if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
 if(m!=='GET'&&req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('Geçersiz kaynak',403);
-if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
+if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET&&!!env.BETA_ADULT_HASHES,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
 
 if(p==='/api/live-release'&&m==='POST'){
  if(!env.DB)return fail('voice-not-configured',503);
@@ -65,9 +66,10 @@ if(p==='/api/live-release'&&m==='POST'){
  await release(env.DB,d.ticket);return json({ok:true});
 }
 if(p==='/api/live-token'&&m==='POST'){
- if(env.LIVE_ENABLED!=='true'||env.GEMINI_FREE_TIER_CONFIRMED!=='true'||!env.GEMINI_API_KEY||!env.DB||!env.RATE_SECRET)return fail('voice-not-configured',503);
+ if(env.LIVE_ENABLED!=='true'||env.GEMINI_FREE_TIER_CONFIRMED!=='true'||!env.GEMINI_API_KEY||!env.DB||!env.RATE_SECRET||!env.BETA_ADULT_HASHES)return fail('voice-not-configured',503);
  if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
- const d=await body(req);if(d.adult!==true||d.consent!==true||d.language!=='tr'||Object.keys(d).some(k=>!['adult','consent','language','ticket'].includes(k)))return fail('consent-required',400);
+ const d=await body(req);if(!d||d.consent!==true||d.noticeAcknowledged!==true||d.termsAccepted!==true||d.language!=='tr'||!isAdult(d.birthDate)||Object.keys(d).some(k=>!['birthDate','betaCode','consent','noticeAcknowledged','termsAccepted','language','ticket'].includes(k)))return fail('consent-required',400);
+ if(!await betaApproved(d.betaCode,env.BETA_ADULT_HASHES))return fail('beta-access-required',403);
  let ticket=d.ticket;
  if(ticket===undefined){
   if(!await limit(req,env,'live',boundedQuota(env.LIVE_SESSIONS_PER_IP_HOUR,60,60)))return fail('pilot-limit',429);

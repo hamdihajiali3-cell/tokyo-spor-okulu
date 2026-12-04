@@ -47,3 +47,24 @@ Statik sayfa, CSS ve JS Cloudflare Assets üzerinden sunulur; canlı ses kotası
 
 ## Canlı ses bekleme sırası
 D1 `0002_live_queue.sql` migration'ını **deploy öncesinde** uygulayın (`npx wrangler d1 migrations apply tokyo-spor-okulu-db --remote --config wrangler.local.toml`). Varsayılan en fazla 5 etkin ses rezervasyonu, 200 bekleyen kayıt, 180 saniye bekleme ve 240 saniye rezervasyon süresi vardır. Kullanıcılar sırayla alınır; görüşme bittiğinde/iptal edildiğinde istemci `/api/live-release` çağırır, ulaşılamazsa rezervasyon kendiliğinden sona erer. Mikrofon beklerken ses göndermeden devre dışı kalır. Bu kapasite sınırlaması Google dakika/gün kotasını artırmaz; sağlayıcı kotası ayrıca izlenmelidir. Statik site ve WhatsApp etkilenmez. Node 22+ ile `npm run check` SQLite sıra testlerini de çalıştırır.
+
+### 18+ kapalı beta canlı ses erişimi
+
+Canlı token uç noktası doğum tarihini, KVKK bilgilendirmesinin okunduğunu,
+18+ koşullarının kabulünü, ses aktarımı onayını ve kişisel beta erişim
+kodunu sunucuda kontrol eder. Yalnızca yaşı kulüp tarafından önceden
+doğrulanmış kişilere ayrı kod verin; kodu paylaşmayın.
+
+Her onaylı yetişkin için 32 rastgele bayttan oluşan 64 karakterlik küçük
+harfli hex kod üretin. Örneğin yerel güvenli terminalde
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Kodun SHA-256 hex özetini, virgülle ayrılmış en fazla 100 özet içeren
+`BETA_ADULT_HASHES` Worker secret'ına ekleyin. Ham kodu veya Gemini
+anahtarını depoya koymayın. Erişimi kaldırmak için ilgili özeti secret'tan
+çıkarın. Kullanıcıya kodu özel kanaldan iletin. Kod, doğum tarihi ve
+onaylar Gemini token isteğine aktarılmaz ve uygulama veritabanına yazılmaz.
+
+Yayın öncesinde kulübün KVKK metnini ve Google veri işleme koşullarını
+onaylaması, gerçek D1 bağlamasının ve Worker secret'larının yapılandırılması
+gerekir. `LIVE_ENABLED` ve `GEMINI_FREE_TIER_CONFIRMED` yalnızca bu
+kontrollerden sonra dağıtım yapılandırmasında etkinleştirilmelidir.
