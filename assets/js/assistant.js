@@ -1,6 +1,6 @@
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
-import {TokyoLive} from './tokyo-live.mjs?v=21';
+import {TokyoLive} from './tokyo-live.mjs?v=22';
 
 const faqReplies=[
   {clip:'fees',match:/fiyat|ücret|kaç para|aidat/,text:'Güncel ücretleri WhatsApp’tan kulübe sorabilirsin.'},
@@ -23,6 +23,7 @@ const answerText=document.querySelector('#tokyo-answer');
 const heardText=document.querySelector('#tokyo-heard');
 const cloudConsent=document.querySelector('#tokyo-cloud-consent');
 const liveConsent=document.querySelector('#tokyo-live-consent');
+const birthDate=document.querySelector('#tokyo-birth-date'),betaCode=document.querySelector('#tokyo-beta-code'),notice=document.querySelector('#tokyo-notice'),terms=document.querySelector('#tokyo-terms');
 const legacyTalk=document.querySelector('#tokyo-legacy-talk');
 const textForm=document.querySelector('#tokyo-question-form');
 const textQuestion=document.querySelector('#tokyo-question');
@@ -234,13 +235,17 @@ function liveError(code){
  if(code==='pilot-limit')return 'Saatlik veya günlük kullanım sınırına ulaşıldı. Daha sonra deneyin.';
  if(code==='provider-quota')return 'Google canlı ses kapasitesi dolu. Bir süre sonra tekrar deneyin. WhatsApp ile iletişime geçebilirsiniz.';
  if(code==='queue-full'||code==='queue-expired'||code==='queue-ticket-used')return 'Canlı görüşme sırası şu anda dolu veya süresi doldu. Daha sonra tekrar deneyin.';
+ if(code==='beta-access-required')return 'Bu kapalı beta için geçerli kişisel erişim kodu gerekiyor.';
+ if(code==='consent-required')return 'Doğum tarihi ve gerekli onayları kontrol edin.';
  if(code==='voice-not-configured')return 'Canlı ses hizmeti sunucuda etkin değil.';
  if(code==='provider-auth'||code==='provider-model')return 'Canlı model veya API erişimi doğrulanamadı.';
  return 'Canlı bağlantı kurulamadı veya kesildi ('+String(code).replace(/[^a-zA-Z0-9-]/g,'').slice(0,60)+'). Soru-cevap seçeneğini kullanabilirsiniz.';
 }
 function activateLive(){
  if(!tokyo.open||live||conversation)return;
- if(!liveConsent.checked){status.textContent='Canlı görüşme için 18 yaş ve ses aktarımı onayını işaretleyin.';liveConsent.focus();return;}
+ if(!birthDate.value||!birthDate.checkValidity()){status.textContent='Doğum tarihinizi girin.';birthDate.focus();return;}
+ if(!/^[a-f0-9]{64}$/.test(betaCode.value)){status.textContent='Kişisel beta erişim kodunuzu girin.';betaCode.focus();return;}
+ if(!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='KVKK bilgisi, 18+ koşulları ve ses aktarımı onaylarını tamamlayın.';return;}
  output.stop();microphone.release();answerText.textContent='';heardText.textContent='';
  let heard='',reply='',heardDone=false,replyDone=false;
  const session=new TokyoLive({
@@ -249,11 +254,11 @@ function activateLive(){
    answer:(part,finished)=>{if(live!==session)return;if(replyDone){reply='';replyDone=false;}reply+=part;replyDone=finished;answerText.textContent=reply;},
    turn:()=>{heardDone=true;replyDone=true;},
    error:code=>{if(live===session)end(liveError(code));}
- });
+ },{birthDate:birthDate.value,betaCode:betaCode.value,noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
  live=session;update('connecting','Canlı bağlantı kuruluyor…');
  void session.start().catch(e=>{if(live===session)end(['NotAllowedError','NotFoundError','NotReadableError','SecurityError'].includes(e.name)?microphoneError(e):liveError(e.message));});
 }
-liveConsent.addEventListener('change',()=>{if(!liveConsent.checked&&live)end('Canlı görüşme kapatıldı.');});
+for(const field of [liveConsent,notice,terms,birthDate,betaCode])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
 cloudConsent.addEventListener('change',()=>{if(!cloudConsent.checked&&conversation)end('Çevrimiçi görüşme kapatıldı.');});
 projection.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
 talk.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
@@ -266,6 +271,7 @@ tokyo.addEventListener('close',()=>{
   answerText.textContent='';
   heardText.textContent='';
   recentHistory=[];
+  birthDate.value='';betaCode.value='';notice.checked=false;terms.checked=false;liveConsent.checked=false;
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
