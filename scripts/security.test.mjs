@@ -65,3 +65,32 @@ test('static policy supports Turkish audio without inline scripts or fallback ad
   assert.match(admin, /<input type="password" id="adminKey"/);
   assert.doesNotMatch(admin, /name="key"/);
 });
+
+test('health is an uncached liveness check with no dependency bindings', async () => {
+  const noBindings = new Proxy({}, { get() { assert.fail('Health read a binding'); } });
+  const health = method => worker.fetch(new Request(origin + '/api/health', { method }), noBindings);
+  const get = await health('GET');
+  assert.equal(get.status, 200);
+  assert.equal(get.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await get.json(), { ok: true });
+  const head = await health('HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const post = await health('POST');
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET, HEAD');
+});
+
+test('privacy info precedes WhatsApp handoff and offline assistant controls', async () => {
+  const index = await read('index.html');
+  for (const [notice, form] of [
+    ['registration-privacy', 'regForm'],
+    ['assistant-privacy', 'tokyo-question-form'],
+  ]) {
+    const start = index.indexOf('id="' + notice + '"');
+    const end = index.indexOf('id="' + form + '"');
+    assert.ok(start >= 0 && end > start);
+    assert.ok(index.slice(start, end).includes('href="kvkk.html"'));
+  }
+  assert.doesNotMatch(index, /id="tokyo-(live|cloud)-consent"/);
+});

@@ -95,6 +95,14 @@ const navigationTools = [{functionDeclarations:[{
 
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if((m==='GET'||m==='HEAD')&&/^\/assets\/audio\/tokyo\/[a-z-]+\.mp3$/.test(p))return serveAudio(req,env.ASSETS);if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);try{
 if(m!=='GET'&&req.headers.get('Origin')&&req.headers.get('Origin')!==u.origin)return fail('Geçersiz kaynak',403);
+if(p==='/api/health'){
+ const response=json({ok:true});
+ if(m==='GET')return response;
+ if(m==='HEAD')return new Response(null,{headers:response.headers});
+ const error=json({error:'method_not_allowed'},405);
+ error.headers.set('Allow','GET, HEAD');
+ return error;
+}
 if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
 
 if(p==='/api/live-release'&&m==='POST'){
