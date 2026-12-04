@@ -40,7 +40,4 @@ if ! grep -q '"ADMIN_TOKEN"' <<<"$secrets"; then
   read -r -p "Yönetim anahtarı ayarlansın mı? EVET/HAYIR: " admin
   if [[ "$admin" == EVET ]]; then npx wrangler secret put ADMIN_TOKEN --config wrangler.local.toml; fi
 fi
-node --input-type=module -e 'import fs from "node:fs";const p="wrangler.local.toml";fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace("LIVE_ENABLED = \"false\"","LIVE_ENABLED = \"true\"").replace("GEMINI_FREE_TIER_CONFIRMED = \"false\"","GEMINI_FREE_TIER_CONFIRMED = \"true\""));'
-npx wrangler deploy --config wrangler.local.toml
-echo "Wrangler tarafından gösterilen URL'deki /api/status adresinde live:true değerini kontrol edin."
-echo "Ardından gerçek telefonda Türkçe Charon konuşmasını, izinleri ve kapanışı test edin."
+echo 'Cloud AI, TTS and Live remain disabled. Review the KVKK draft and provider configuration before enabling them.'

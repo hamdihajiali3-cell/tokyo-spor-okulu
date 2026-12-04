@@ -28,7 +28,7 @@ const textForm=document.querySelector('#tokyo-question-form');
 const textQuestion=document.querySelector('#tokyo-question');
 const microphone=new TokyoMicrophone();
 const output=new TokyoAudioOutput(microphone);
-const idleMessage='Canlı konuşmak için onay verip Canlı konuş düğmesine dokunun.';
+const idleMessage='Cihazda soru sormak için mikrofona dokunun.';
 let live=null;
 let conversation=null;
 let hiddenTimer;
@@ -147,8 +147,11 @@ async function answer(session, manual=false){
 async function respond(session,question,voice){
   if(!current(session))return;
   update('thinking','Sorunuzu yanıtlıyorum…');
-  if(!cloudConsent.checked){end('Çevrimiçi yanıt için onay kutusunu işaretleyip tekrar sorun.');cloudConsent.focus();return;}
   if(/\d{7,}|@.*\./.test(question.replace(/[\s-]/g,''))){end('Lütfen kişisel bilgi paylaşmadan tekrar sorun.');return;}
+  if (!cloudConsent.checked) {
+    await respondLocally(session, question, voice);
+    return;
+  }
   let response;
   try{
     session.controller=new AbortController();
@@ -161,7 +164,7 @@ async function respond(session,question,voice){
       response={text:data.answer,audio:data.audio};
     }finally{clearTimeout(timer);}
   }catch(error){
-    if(current(session))end(error.message==='daily-limit'?'Günlük çevrimiçi kullanım sınırına ulaşıldı. Daha sonra tekrar deneyin.':'Çevrimiçi hizmet şu anda kullanılamıyor. Lütfen tekrar deneyin.');
+    if (current(session)) await respondLocally(session, question, voice);
     return;
   }
   if(!current(session))return;
@@ -184,6 +187,20 @@ async function respond(session,question,voice){
   }
 }
 
+async function respondLocally(session, question, voice) {
+  const reply = faqReplies.find(({match}) => match.test(question.toLocaleLowerCase('tr-TR'))) || fallbackReply;
+  answerText.textContent = reply.text;
+  if (voice) {
+    update('speaking', 'Tokyo konuşuyor…');
+    try { await playClip(reply.clip); } catch {}
+  }
+  if (current(session)) {
+    conversation = null;
+    microphone.release();
+    update('idle', 'Cihazdaki yanıt hazır. Başka soru sorabilirsiniz.');
+  }
+}
+
 async function speakFailure(session,message){
   if(!current(session))return;
   update('speaking',message);
@@ -198,7 +215,6 @@ function startConversation(session){
 
 function activateLegacy(){
   if(!tokyo.open)return;
-  if(!cloudConsent.checked){status.textContent='Çevrimiçi asistanı kullanmak için onay kutusunu işaretleyin.';cloudConsent.focus();return;}
   const now=performance.now();
   if(now-lastTap<180)return; // Ignore accidental double taps, never delay first opening.
   lastTap=now;
@@ -255,7 +271,7 @@ function activateLive(){
 }
 liveConsent.addEventListener('change',()=>{if(!liveConsent.checked&&live)end('Canlı görüşme kapatıldı.');});
 cloudConsent.addEventListener('change',()=>{if(!cloudConsent.checked&&conversation)end('Çevrimiçi görüşme kapatıldı.');});
-projection.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
+projection.addEventListener('click',()=>{if(!live)activateLegacy();});
 talk.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
 legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>end('Görüşme sona erdi.'));
@@ -266,6 +282,9 @@ tokyo.addEventListener('close',()=>{
   answerText.textContent='';
   heardText.textContent='';
   recentHistory=[];
+  textQuestion.value='';
+  cloudConsent.checked=false;
+  liveConsent.checked=false;
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{

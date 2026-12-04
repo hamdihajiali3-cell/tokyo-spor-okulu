@@ -1,3 +1,16 @@
+const heroArtwork = document.querySelector('.hero-artwork');
+if (heroArtwork) {
+  const useEmblem = () => {
+    heroArtwork.classList.remove('hero-artwork');
+    heroArtwork.src = 'tokyo-logo.webp';
+  };
+  heroArtwork.addEventListener('error', useEmblem, { once: true });
+  if (heroArtwork.complete && !heroArtwork.naturalWidth) {
+    heroArtwork.removeEventListener('error', useEmblem);
+    useEmblem();
+  }
+}
+
 // A short original chime, synthesized on the device without a download or microphone.
 class OpeningChime {
   constructor(Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
