@@ -30,3 +30,21 @@ assert.match(worker,/reserve\(env\.DB,ticket,Date\.now\(\),concurrentLimit/);
 assert.match(worker,/\/api\/live-release/);
 assert.match(assistant,/Beklemeyi iptal et/);
 console.log('Tokyo live queue wiring verified');
+
+const ageInput=html.match(/<input\b[^>]*\bid="tokyo-live-adult"[^>]*>/g)||[];
+const consentInput=html.match(/<input\b[^>]*\bid="tokyo-live-consent"[^>]*>/g)||[];
+assert.equal(ageInput.length,1,'Exactly one independent adult confirmation');
+assert.equal(consentInput.length,1,'Exactly one independent audio consent');
+for(const input of [...ageInput,...consentInput]){
+  assert.match(input,/\btype="checkbox"/);
+  assert.doesNotMatch(input,/\schecked(?:\s|=|>)/,'No preselected consent or age confirmation');
+}
+const liveStart=assistant.slice(assistant.indexOf('function activateLive()'),assistant.indexOf("liveConsent.addEventListener('change'"));
+assert.match(liveStart,/if\(!liveAdult\.checked\)[^\n]+return;/);
+assert.match(liveStart,/if\(!liveConsent\.checked\)[^\n]+return;/);
+assert.ok(liveStart.indexOf('if(!liveAdult.checked)')<liveStart.indexOf('new TokyoLive'));
+assert.ok(liveStart.indexOf('if(!liveConsent.checked)')<liveStart.indexOf('new TokyoLive'));
+assert.match(assistant,/liveConsent\.addEventListener\('change',\(\)=>\{if\(!liveConsent\.checked&&live\)end\(/);
+assert.match(assistant,/liveAdult\.addEventListener\('change',\(\)=>\{if\(!liveAdult\.checked&&live\)end\(/);
+assert.match(html,/href="kvkk\.html"/);
+console.log('Independent consent and age gates, withdrawal wiring and notice link verified (static checks)');
