@@ -214,7 +214,9 @@ async function respond(session, question, voice) {
   const route = visitorRoute(question);
   if (route?.registration) {
     end('Mesajı WhatsApp’ta kontrol edip siz gönderin.');
-    answerText.textContent = 'Kayıt başvurusunu WhatsApp üzerinden kendiniz gönderebilirsiniz.';
+    answerText.textContent = route.branch
+      ? 'Seçtiğiniz branş WhatsApp’ta açılan hazır mesaja eklenir. Sesiniz ve yazdığınız soru aktarılmaz. Mesajı siz kontrol edip gönderirsiniz.'
+      : 'WhatsApp’ta genel bir başvuru mesajı açılır. Sesiniz ve yazdığınız soru aktarılmaz. Mesajı siz kontrol edip gönderirsiniz.';
     showVisitorRoute(route);
     routeLink?.focus();
     return;

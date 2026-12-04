@@ -64,6 +64,10 @@ test('static policy supports Turkish audio without inline scripts or fallback ad
   assert.doesNotMatch(headers, /generativelanguage/);
   assert.match(admin, /<input type="password" id="adminKey"/);
   assert.doesNotMatch(admin, /name="key"/);
+  for (const [notice, form] of [['admin-access-notice', 'login'], ['admin-gallery-notice', 'galleryForm']]) {
+    const index = admin.indexOf('id="' + notice + '"');
+    assert.ok(index >= 0 && index < admin.indexOf('id="' + form + '"'));
+  }
 });
 
 test('health is an uncached liveness check with no dependency bindings', async () => {
@@ -93,4 +97,14 @@ test('privacy info precedes WhatsApp handoff and offline assistant controls', as
     assert.ok(index.slice(start, end).includes('href="kvkk.html"'));
   }
   assert.doesNotMatch(index, /id="tokyo-(live|cloud)-consent"/);
+});
+
+test('branch and assistant registration handoffs explain the transfer separately from the action', async () => {
+  const [index, assistant] = await Promise.all([read('index.html'), read('assets/js/assistant.js')]);
+  const notice = index.indexOf('id="program-whatsapp-privacy"');
+  const link = index.indexOf('id="programLink"');
+  assert.ok(notice >= 0 && notice < link);
+  assert.match(index, /aria-describedby="program-whatsapp-privacy" id="programLink"/);
+  const assistantNotice = assistant.indexOf('answerText.textContent = route.branch');
+  assert.ok(assistantNotice >= 0 && assistantNotice < assistant.indexOf('showVisitorRoute(route);'));
 });

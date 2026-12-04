@@ -7,9 +7,11 @@
   Strict-Transport-Security: max-age=31536000
 /admin
   Cache-Control: no-store
+  Permissions-Policy: microphone=(), camera=(), geolocation=(), payment=(), usb=()
   X-Robots-Tag: noindex, nofollow
 /admin.html
   Cache-Control: no-store
+  Permissions-Policy: microphone=(), camera=(), geolocation=(), payment=(), usb=()
   X-Robots-Tag: noindex, nofollow
 /kvkk
   X-Robots-Tag: noindex
