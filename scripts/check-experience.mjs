@@ -21,7 +21,8 @@ assert.match(assistant,/playClip\('greeting'\)/);assert.match(assistant,/await s
 assert.doesNotMatch(assistant,/fetch\(|new TokyoLive/);
 assert.match(assistant,/await playClip\(clip\)/);
 assert.match(assistant,/projection.addEventListener\('click',activateLegacy\)/);
-assert.match(worker,/liveConnectConstraints/);
+assert.match(worker,/bidiGenerateContentSetup:setup/);
+assert.doesNotMatch(worker,/liveConnectConstraints/);
 
 assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_IP_HOUR,60,60\)/);
 assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,10000,10000\)/);
