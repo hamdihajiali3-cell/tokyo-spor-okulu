@@ -1,5 +1,5 @@
-import {visitorRoute} from './tokyo-visitor-route.mjs?v=8';
-import {localAnswer, normalize} from './tokyo-knowledge.mjs';
+import {visitorRoute} from './tokyo-visitor-route.mjs?v=9';
+import {cleanTranscript, localAnswer, matchBranches} from './tokyo-knowledge.mjs?v=2';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
 
@@ -25,9 +25,8 @@ const legacyTalk=document.querySelector('#tokyo-legacy-talk');
 const voiceOptions = tokyo.querySelector('.tokyo-options');
 const routeLink = tokyo.querySelector('.tokyo-visitor-route');
 
-function showVisitorRoute(question) {
+function showVisitorRoute(destination) {
   if (!routeLink) return;
-  const destination = visitorRoute(question);
   routeLink.hidden = !destination;
   if (!destination) {
     routeLink.removeAttribute('href');
@@ -39,10 +38,6 @@ function showVisitorRoute(question) {
 }
 
 routeLink?.addEventListener('click', () => tokyo.close());
-
-function openVisitorRoute(question) {
-  return openVisitorDestination(visitorRoute(question));
-}
 
 function openRegistrationCard(route) {
   const button = [...document.querySelectorAll('#cards [data-branch]')]
@@ -104,6 +99,7 @@ let hiddenTimer;
 let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
+let lastReplyClip;
 
 function getRecognizer(){
   if(!recognizer){
@@ -155,6 +151,7 @@ function microphoneError(error){
 }
 
 async function listen(session){
+  showVisitorRoute(null);
   update('connecting','Mikrofon açılıyor…');
   const permissionHint=setTimeout(()=>{
     if(current(session)&&tokyo.dataset.state==='connecting'){
@@ -186,7 +183,7 @@ async function answer(session, manual=false){
     if(!current(session))return;
     const engine=await getRecognizer();
     if(!current(session))return;
-    question=(await engine.transcribe(samples)).trim().toLocaleLowerCase('tr-TR');
+    question=cleanTranscript(await engine.transcribe(samples));
   }catch(error){
     if(!current(session))return;
     if(error.message!=='no-speech'){recognizer=undefined;recognizerReady=false;}
@@ -200,7 +197,7 @@ async function answer(session, manual=false){
     return;
   }
   heardText.textContent='Duyduğum: '+question;
-  if(/^(dur|durdur|görüşmeyi bitir|asistanı kapat)[.!?]*$/u.test(question)){
+  if(/^(dur|durdur|görüşmeyi bitir|asistanı kapat)[.!?]*$/u.test(question.toLocaleLowerCase('tr-TR'))){
     end('Görüşme sona erdi.');
     return;
   }
@@ -214,13 +211,25 @@ async function respond(session, question, voice) {
     else end('Lütfen kişisel bilgi paylaşmadan tekrar sorun.');
     return;
   }
-  if (openVisitorRoute(question)) return;
+  const route = visitorRoute(question);
+  if (route?.registration) {
+    end('Mesajı WhatsApp’ta kontrol edip siz gönderin.');
+    answerText.textContent = 'Kayıt başvurusunu WhatsApp üzerinden kendiniz gönderebilirsiniz.';
+    showVisitorRoute(route);
+    routeLink?.focus();
+    return;
+  }
+  showVisitorRoute(null);
+  if (openVisitorDestination(route)) return;
   const reply = faqReplies.find(item => item.match.test(question.toLocaleLowerCase('tr-TR'))) || fallbackReply;
-  answerText.textContent = voice ? reply.text : localAnswer(question) || reply.text;
-  if (voice) {
+  const detailed = localAnswer(question);
+  answerText.textContent = detailed || reply.text;
+  const clip = matchBranches(question).length && reply === fallbackReply ? 'programs' : reply.clip;
+  if (voice && clip !== lastReplyClip) {
+    lastReplyClip = clip;
     update('speaking', 'Tokyo konuşuyor…');
     try {
-      await playClip(reply.clip);
+      await playClip(clip);
     } catch {
       if (current(session)) end('Yanıt sesi oynatılamadı. Tekrar dokunabilirsiniz.');
       return;
@@ -264,7 +273,8 @@ function activateLegacy(){
 
 tokyo.addEventListener('tokyo-open',()=>{
   if (voiceOptions) voiceOptions.open = false;
-  showVisitorRoute('');
+  showVisitorRoute(null);
+  lastReplyClip = undefined;
   lastTap=-Infinity;
   update('idle',idleMessage);
   answerText.textContent=faqReplies.find(item=>item.clip==='greeting').text;

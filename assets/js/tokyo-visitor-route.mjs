@@ -1,32 +1,28 @@
-import { CLUB, normalize } from './tokyo-knowledge.mjs';
+import { CLUB, matchBranches, normalize } from './tokyo-knowledge.mjs?v=2';
 
-const branches = [
-  [/\bkarate\w*/, 'Karate'],
-  [/\b(?:kick|kik)\s*boks\w*/, 'Kick Boks'],
-  [/\b(?:kung\s*fu|kumfu)\w*/, 'Kung Fu'],
-  [/\b(?:taekwondo|tekvando|tekwondo)\w*/, 'Taekwondo'],
-  [/\bsavunma\w*/, 'Savunma Eğitimi'],
-  [/\bkondisyon\w*/, 'Kondisyon'],
-  [/\bsayokan\w*/, 'Sayokan'],
-];
+function registrationLink(branch) {
+  const message = branch
+    ? 'Merhaba, Tokyo Spor Okulu ' + branch + ' branşına kayıt olmak istiyorum. Kayıt koşulları ve ders programı hakkında bilgi alabilir miyim?'
+    : 'Merhaba, Tokyo Spor Okulu kayıt başvurusu hakkında bilgi almak istiyorum.';
+  const url = new URL('https://wa.me/' + CLUB.phone.replace(/\D/g, ''));
+  url.searchParams.set('text', message);
+  return url.href;
+}
 
 export function visitorRoute(question) {
   const text = normalize(question);
   if (/\b(?:istemiyorum|gerek yok|iptal et|acma|acmayin|acmamani)\b/.test(text)) return null;
   const asksToOpen = /\b(?:ac\b|acin\b|acar misin|acabilir misin|git\w*|gotur\w*|yonlendir\w*|goster\w*)\b/.test(text);
-  const matches = branches.filter(([pattern]) => pattern.test(text));
-  const wantsRegistration = /\b(?:kayit\w*|kaydi|basvur\w*|uye olmak|yazilmak|yazilayim)\b/.test(text);
-  const wantsBranchCard = asksToOpen && matches.length > 0;
-  if (wantsRegistration || wantsBranchCard) {
-
-    if (matches.length !== 1) {
-      return {href:'#kayit', label:'Kayıt bölümünü aç'};
+  const matches = matchBranches(text);
+  const wantsRegistration = /\b(?:(?:kayit|kaydi)\w*|kaydol\w*|basvur\w*|uye olmak|yazilmak|yazilayim)\b/.test(text);
+  const registrationRequest = wantsRegistration && /\b(?:olmak|olayim|olacagim|istiyorum|yaptir\w*|basvurmak|kaydol\w*|uye olmak|yazilmak|yazilayim|link\w*|baglanti\w*)\b/.test(text);
+  if (wantsRegistration || (asksToOpen && matches.length > 0)) {
+    const branch = matches.length === 1 ? matches[0] : undefined;
+    if (registrationRequest) {
+      return {branch, registration: true, href:registrationLink(branch), label:branch ? branch + ' · WhatsApp kaydı' : 'WhatsApp ile kayıt başvurusu'};
     }
-    const [, branch] = matches[0];
-    const message = 'Merhaba, Tokyo Spor Okulu ' + branch + ' branşına kayıt olmak istiyorum. Kayıt koşulları ve ders programı hakkında bilgi alabilir miyim?';
-    const whatsapp = new URL('https://wa.me/' + CLUB.phone.replace(/\D/g, ''));
-    whatsapp.searchParams.set('text', message);
-    return {branch, href:whatsapp.href, label:branch + ' · WhatsApp kaydı'};
+    if (branch && asksToOpen) return {branch, href:registrationLink(branch), label:branch + ' · WhatsApp kaydı'};
+    if (asksToOpen) return {href:'#kayit', label:'Kayıt bölümünü aç'};
   }
   if (/\b(?:adres\w*|konum\w*|harita\w*|nerede\w*|neresi|nasil giderim|nasil gelirim|nasil ulasirim|yol tarifi)\b/.test(text)) {
     const maps = new URL('https://www.google.com/maps/search/');

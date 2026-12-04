@@ -331,7 +331,7 @@
   justify-content: center;
 }
 
-#assistant .tokyo-hologram-stage :is(.tokyo-close, .tokyo-options) {
+#assistant .tokyo-hologram-stage .tokyo-close {
   display: none;
 }
 
@@ -351,7 +351,31 @@
   margin: 0;
 }
 
+#assistant .tokyo-hologram-stage .tokyo-options {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 55px));
+  transform: translateX(-50%);
+}
+
+#assistant .tokyo-hologram-stage > #tokyo-answer:not(:empty) {
+  position: fixed;
+  z-index: 2;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 32px), 470px);
+  height: auto;
+  max-height: 25dvh;
+  padding: 8px 12px !important;
+  overflow: auto;
+  clip-path: none;
+  white-space: normal;
+}
+
 #assistant .tokyo-hologram-stage .tokyo-options[open] {
+  bottom: auto;
   display: block;
   position: fixed;
   z-index: 3;
@@ -365,7 +389,7 @@
   background: #200e18f7;
 }
 
-#assistant .tokyo-hologram-stage .tokyo-options :is(summary, form, .tokyo-tools) {
+#assistant .tokyo-hologram-stage .tokyo-options .tokyo-tools:not(#tokyo-question-form) {
   display: none;
 }
 

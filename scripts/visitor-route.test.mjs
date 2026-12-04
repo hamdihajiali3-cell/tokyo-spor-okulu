@@ -37,3 +37,17 @@ test('each branch card can be opened without saying registration', () => {
   assert.equal(visitorRouteFromAction({destination:'registration',branch:'Karate'})?.branch, 'Karate');
   assert.equal(visitorRoute('Karate hakkında bilgi verir misin?'), null);
 });
+
+test('registration requests present a fixed WhatsApp link without forwarding the question', () => {
+  for (const input of ['Kayıt olmak istiyorum', 'kayit olmak istiyorum', 'Üye olmak istiyorum', 'Kayıt olmak istiyorum. Deneme kişisel metin']) {
+    const route = visitorRoute(input);
+    assert.equal(route.registration, true);
+    const url = new URL(route.href);
+    assert.equal(url.origin, 'https://wa.me');
+    assert.equal(url.pathname, '/905467695853');
+    assert.doesNotMatch(url.searchParams.get('text'), /kişisel/);
+  }
+  for (const input of ['Kayıt olmak istemiyorum', 'Kayıt nasıl oluyor?', 'Karate kayıt ücreti nedir?']) {
+    assert.equal(visitorRoute(input), null);
+  }
+});
