@@ -23,6 +23,7 @@ const answerText=document.querySelector('#tokyo-answer');
 const heardText=document.querySelector('#tokyo-heard');
 const cloudConsent=document.querySelector('#tokyo-cloud-consent');
 const liveConsent=document.querySelector('#tokyo-live-consent');
+const liveAdult=document.querySelector('#tokyo-live-adult');
 const legacyTalk=document.querySelector('#tokyo-legacy-talk');
 const textForm=document.querySelector('#tokyo-question-form');
 const textQuestion=document.querySelector('#tokyo-question');
@@ -240,7 +241,8 @@ function liveError(code){
 }
 function activateLive(){
  if(!tokyo.open||live||conversation)return;
- if(!liveConsent.checked){status.textContent='Canlı görüşme için 18 yaş ve ses aktarımı onayını işaretleyin.';liveConsent.focus();return;}
+ if(!liveAdult.checked){status.textContent='Canlı görüşme için 18 yaşında veya daha büyük olduğunuzu doğrulayın.';liveAdult.focus();return;}
+ if(!liveConsent.checked){status.textContent='Canlı görüşme için ses aktarımı onayını işaretleyin.';liveConsent.focus();return;}
  output.stop();microphone.release();answerText.textContent='';heardText.textContent='';
  let heard='',reply='',heardDone=false,replyDone=false;
  const session=new TokyoLive({
@@ -254,6 +256,7 @@ function activateLive(){
  void session.start().catch(e=>{if(live===session)end(['NotAllowedError','NotFoundError','NotReadableError','SecurityError'].includes(e.name)?microphoneError(e):liveError(e.message));});
 }
 liveConsent.addEventListener('change',()=>{if(!liveConsent.checked&&live)end('Canlı görüşme kapatıldı.');});
+liveAdult.addEventListener('change',()=>{if(!liveAdult.checked&&live)end('Canlı görüşme kapatıldı.');});
 cloudConsent.addEventListener('change',()=>{if(!cloudConsent.checked&&conversation)end('Çevrimiçi görüşme kapatıldı.');});
 projection.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
 talk.addEventListener('click',()=>{if(conversation)activateLegacy();else activateLive();});
