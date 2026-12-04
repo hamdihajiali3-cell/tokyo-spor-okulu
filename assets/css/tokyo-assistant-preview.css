@@ -462,3 +462,12 @@ body:has(#assistant[open]) .orb.floating { visibility: hidden; }
   mask-image:none; opacity:1; filter:none; mix-blend-mode:normal;
   animation:none!important; transform:none;
 }
+
+/* Stop stays in reach while the microphone or a reply is active. */
+#assistant .tokyo-hologram-stage > #tokyo-stop:not([hidden]) {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+}

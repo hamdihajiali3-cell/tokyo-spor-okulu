@@ -291,7 +291,11 @@ textForm.addEventListener('submit',e=>{
 });
 projection.addEventListener('click',activateLegacy);
 legacyTalk.addEventListener('click',activateLegacy);
-stop.addEventListener('click',()=>end('Görüşme sona erdi.'));
+stop.addEventListener('click',()=>{
+  end('Görüşme sona erdi.');
+  heardText.textContent='';
+  answerText.textContent='';
+});
 tokyo.addEventListener('close',()=>{
   clearTimeout(hiddenTimer);
   lastTap=-Infinity;
