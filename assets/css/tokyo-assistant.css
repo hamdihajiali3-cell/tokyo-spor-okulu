@@ -56,3 +56,8 @@ html:has(#assistant[open]){overflow:hidden}
 #assistant .tokyo-projection img{pointer-events:none}
 @media(max-width:640px){#assistant[data-mode="voice"] .tokyo-projection{height:clamp(180px,54dvh,550px)}}
 @media(max-height:520px){#assistant[data-mode="voice"] .tokyo-projection{height:clamp(90px,34dvh,180px)}#assistant[data-mode="voice"] .tokyo-stage{justify-content:flex-start}.tokyo-status{margin:3px auto}}
+
+#assistant .local-preview-cloud,
+#assistant #tokyo-talk[hidden] {
+  display: none;
+}
