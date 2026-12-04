@@ -152,6 +152,10 @@ export class TokyoLive{
   const samples=decodePcm(data);if(!samples.length)return;
   const ctx=this.ctx,buf=ctx.createBuffer(1,samples.length,rate);buf.copyToChannel(samples,0);
   const node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);
+  if(this.cb.waveOutput && typeof ctx.createAnalyser==='function'){
+   if(!this.waveAnalyser){this.waveAnalyser=ctx.createAnalyser();this.cb.waveOutput(this.waveAnalyser);}
+   node.connect(this.waveAnalyser);
+  }
   this.nextTime=Math.max(ctx.currentTime+0.025,this.nextTime);node.start(this.nextTime);this.nextTime+=buf.duration;this.nodes.add(node);
   this.cb.state('speaking','Tokyo konuşuyor…');
   node.onended=()=>{this.nodes.delete(node);node.disconnect();if(!this.closed&&!this.nodes.size)this.cb.state('listening','Dinliyorum…');};

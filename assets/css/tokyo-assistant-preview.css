@@ -305,7 +305,7 @@
 }
 
 #assistant:has(.tokyo-hologram-stage)::backdrop {
-  background: transparent !important;
+  background: rgb(0 0 0 / 52%) !important;
   backdrop-filter: none !important;
 }
 
@@ -426,4 +426,15 @@ body:has(#assistant[open]) .orb.floating { visibility: hidden; }
 .registration-choices .pill {
   min-height: 44px;
   text-align: start;
+}
+
+#assistant[data-mode="voice"] .tokyo-hologram-stage .tokyo-projection {
+  width:min(84vw,640px);
+  aspect-ratio:720 / 168;
+  background:none;
+}
+#assistant .tokyo-hologram-stage .tokyo-projection::before { display:none; }
+#assistant .tokyo-hologram-stage .tokyo-hologram-art {
+  mask-image:none; opacity:1; filter:none; mix-blend-mode:normal;
+  animation:none!important; transform:none;
 }
