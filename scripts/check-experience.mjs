@@ -6,8 +6,8 @@ assert.match(site,/assistant\.showModal\(\);assistant\.dispatchEvent/,'Open sync
 assert.match(site,/dialog:not\(#assistant\)/,'No backdrop click closes assistant');
 assert.match(css,/height:100dvh;max-height:none/);assert.match(css,/animation:none!important;transition:none!important/);
 assert.match(base,/\.shell\{width:100%;max-width:none/);
-assert.match(html,/modulepreload[^>]+assistant\.js\?v=21/);
-assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=21"/);
+assert.match(html,/modulepreload[^>]+assistant\.js\?v=22/);
+assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=22"/);
 assert.match(assistant,/void listen\(session\)/);assert.match(assistant,/tokyo-stop-chime/);
 assert.match(headers,/\/assets\/asr\/model\/\*/);assert.match(worker,/public, max-age=3600/);
 console.log('Tokyo experience static regression checks passed');
@@ -48,3 +48,11 @@ assert.match(assistant,/liveConsent\.addEventListener\('change',\(\)=>\{if\(!liv
 assert.match(assistant,/liveAdult\.addEventListener\('change',\(\)=>\{if\(!liveAdult\.checked&&live\)end\(/);
 assert.match(html,/href="kvkk\.html"/);
 console.log('Independent consent and age gates, withdrawal wiring and notice link verified (static checks)');
+
+assert.match(html,/id="registration-privacy"[\s\S]*?<form id="regForm"/);
+assert.ok(html.indexOf('id="assistant-privacy"')<html.indexOf('id="tokyo-cloud-consent"'));
+assert.match(assistant,/if\(offerRegistration\(question\)\)return;/);
+assert.match(assistant,/if\(offerRegistration\(q\)\)return;/);
+assert.match(assistant,/if\(finished&&offerRegistration\(heard\)\)return;/);
+assert.match(assistant,/registrationLink\.focus\(\)/);
+console.log('Registration privacy notice and user-controlled handoff wiring verified');
