@@ -38,6 +38,20 @@ let recognizer;
 let recognizerReady=false;
 let recentHistory=[];
 
+
+// Registration handoff: never forward the transcript or personal details.
+const registrationLink=tokyo.querySelector('a[href^="https://wa.me/"]');
+const registrationIntent=value=>/(?:kayıt\s*(?:olmak|olacağım|olabilir|yaptır|başvur)|kaydolmak|üye\s*olmak|başvurmak\s*istiyorum)/u.test(value.toLocaleLowerCase('tr-TR'));
+function offerRegistration(value){
+  if(!registrationLink||!registrationIntent(value))return false;
+  end('WhatsApp kayıt düğmesine dokunarak başvurunuzu kendiniz tamamlayabilirsiniz.');
+  answerText.textContent='Kayıt için WhatsApp bağlantısına dokunun. Mesajınızı kontrol edip kendiniz gönderin.';
+  registrationLink.href='https://wa.me/905467695853?text='+encodeURIComponent('Merhaba, Tokyo Spor Okulu kayıt başvurusu hakkında bilgi almak istiyorum.');
+  registrationLink.focus();
+  void playClip('registration').catch(()=>{});
+  return true;
+}
+
 function getRecognizer(){
   if(!recognizer){
     recognizer=import('../asr/recognizer.mjs?v=17').then(async engine=>{
@@ -142,6 +156,7 @@ async function answer(session, manual=false){
     end('Görüşme sona erdi.');
     return;
   }
+  if(offerRegistration(question))return;
   await respond(session,question,true);
 }
 
@@ -228,6 +243,7 @@ tokyo.addEventListener('tokyo-open',()=>{
 textForm.addEventListener('submit',e=>{
   e.preventDefault();const q=textQuestion.value.trim();if(!q||!tokyo.open)return;
   end();textQuestion.value='';heardText.textContent='Sorunuz: '+q;
+  if(offerRegistration(q))return;
   conversation={history:recentHistory};void respond(conversation,q,false);
 });
 function liveError(code){
@@ -247,7 +263,7 @@ function activateLive(){
  let heard='',reply='',heardDone=false,replyDone=false;
  const session=new TokyoLive({
    state:(state,msg)=>{if(live===session)update(state,msg);},
-   heard:(part,finished)=>{if(live!==session)return;if(heardDone){heard='';heardDone=false;}heard+=part;heardDone=finished;heardText.textContent=heard;},
+   heard:(part,finished)=>{if(live!==session)return;if(heardDone){heard='';heardDone=false;}heard+=part;heardDone=finished;heardText.textContent=heard;if(finished&&offerRegistration(heard))return;},
    answer:(part,finished)=>{if(live!==session)return;if(replyDone){reply='';replyDone=false;}reply+=part;replyDone=finished;answerText.textContent=reply;},
    turn:()=>{heardDone=true;replyDone=true;},
    error:code=>{if(live===session)end(liveError(code));}
