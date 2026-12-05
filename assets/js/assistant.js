@@ -1,6 +1,6 @@
 import {TokyoLive} from './tokyo-live.mjs?v=46';
 import {visitorRoute,visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=9';
-import {cleanTranscript, localAnswer} from './tokyo-knowledge.mjs?v=2';
+import {cleanTranscript, localAnswer, normalize} from './tokyo-knowledge.mjs?v=2';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
 
@@ -14,7 +14,7 @@ const faqReplies=[
   {clip:'thanks',match:/teşekkür|sağ\s*ol/,text:'Rica ederim. Başka bir sorun varsa dinliyorum.'},
   {clip:'greeting',match:/^(?:merhaba|selam|nasılsın|günaydın|iyi akşamlar)[.!?]*$/,text:'Selam, ben Tokyo. Antrenmanlar, branşlar ya da kayıt hakkında neyi merak ediyorsun?'},
 ];
-const fallbackReply={clip:'fallback',text:'Bu konuda kesin bilgi veremem. İstersen dersleri, branşları ya da kayıt işlemlerini sorabilirsin.'};
+const fallbackReply={clip:null,text:'Sorunuzu tam anlayamadım. Biraz daha açık tekrar eder misiniz?'};
 
 const tokyo=document.querySelector('#assistant');
 const projection=document.querySelector('#tokyo-projection');
@@ -96,8 +96,13 @@ let conversation=null;
 let live=null;
 const notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
 let betaRemembered=false;
+let liveAvailable=false;
+let accessChecked=false;
+const modeLabel=document.querySelector('#tokyo-voice-mode');
 async function refreshBeta(){
- try{const r=await fetch("/api/beta-session",{cache:"no-store"});betaRemembered=r.ok&&(await r.json()).approved===true;}catch{betaRemembered=false;}
+ try{const [r,server]=await Promise.all([fetch("/api/beta-session",{cache:"no-store"}),fetch("/api/status",{cache:"no-store"})]);betaRemembered=r.ok&&(await r.json()).approved===true;liveAvailable=server.ok&&(await server.json()).live===true;}catch{betaRemembered=false;liveAvailable=false;}
+ accessChecked=true;
+ modeLabel.textContent=betaRemembered&&liveAvailable?"Canlı ses · Gemini":"Yerel ses · "+(liveAvailable?"Canlı erişim için özel davet gerekir.":"Canlı sunucu hazır değil.");
  voiceOptions.hidden=!betaRemembered;
  if(!betaRemembered)voiceOptions.open=false;
 }
@@ -238,9 +243,10 @@ async function respond(session, question, voice) {
   showVisitorRoute(null);
   if (openVisitorDestination(route)) return;
   const reply = faqReplies.find(item => item.match.test(question.toLocaleLowerCase('tr-TR'))) || fallbackReply;
-  const detailed = localAnswer(question);
+  const greeting=/^(?:merhaba|meraba|mrhaba|selam|salam|gunaydin|iyi aksamlar)(?:\s+(?:tokyo|nasilsin|naber))?$/.test(normalize(question));
+  const detailed = greeting ? faqReplies.find(item=>item.clip==='greeting').text : localAnswer(question);
   answerText.textContent = detailed || reply.text;
-  const clip = !detailed || detailed===reply.text ? reply.clip : null;
+  const clip = greeting ? 'greeting' : (!detailed || detailed===reply.text ? reply.clip : null);
   if (voice && clip) {
     update('speaking', 'Tokyo konuşuyor…');
     try {
@@ -255,7 +261,7 @@ async function respond(session, question, voice) {
     const localVoice=speech?.getVoices().find(v=>v.localService&&/^tr(?:-|$)/i.test(v.lang));
     if(localVoice){
       update('speaking','Tokyo konuşuyor…');
-      const utterance=new SpeechSynthesisUtterance(detailed);utterance.voice=localVoice;utterance.lang='tr-TR';
+      const utterance=new SpeechSynthesisUtterance(detailed || reply.text);utterance.voice=localVoice;utterance.lang='tr-TR';
       await new Promise(resolve=>{utterance.onend=resolve;utterance.onerror=resolve;speech.speak(utterance);});
     }
   }
@@ -269,9 +275,7 @@ async function respond(session, question, voice) {
 
 async function speakFailure(session,message){
   if(!current(session))return;
-  update('speaking',message);
-  try{await playClip('fallback')}catch{if(current(session)){end(message+' Ses oynatılamadı.');return;}}
-  if(current(session))end(message);
+  end(message);
 }
 
 function startConversation(session){
@@ -314,7 +318,9 @@ function liveError(code){
 }
 function activatePrimary(){
  if(!tokyo.open||live)return;
+ if(!accessChecked){status.textContent='Bağlantı kontrol ediliyor. Biraz sonra tekrar dokunun.';return;}
  if(betaRemembered){
+  if(!liveAvailable){status.textContent='Canlı sunucu hazır değil. Yerel yanıta geçilmedi.';void refreshBeta();return;}
   if(!notice.checked||!terms.checked||!liveConsent.checked){voiceOptions.open=true;status.textContent='Canlı görüşme için onayları tamamlayın.';return;}
   activateLive();return;
  }
@@ -322,6 +328,7 @@ function activatePrimary(){
 }
 function activateLive(){
  if(!tokyo.open||live)return;
+ if(!liveAvailable){status.textContent='Canlı sunucu hazır değil.';void refreshBeta();return;}
  if(!betaRemembered){status.textContent='Kulübün özel davet bağlantısını açın.';void refreshBeta();return;}
  if(!notice.checked||!terms.checked||!liveConsent.checked){voiceOptions.open=true;status.textContent='Gerekli onayları tamamlayın.';return;}
  voiceOptions.open=false;
