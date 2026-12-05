@@ -50,7 +50,7 @@ D1 `0002_live_queue.sql` migration'ını **deploy öncesinde** uygulayın (`npx 
 
 ### 18+ kapalı beta canlı ses erişimi
 
-Canlı token uç noktası doğum tarihini, KVKK bilgilendirmesinin okunduğunu,
+Canlı token uç noktası KVKK bilgilendirmesinin okunduğunu,
 18+ koşullarının kabulünü, ses aktarımı onayını ve kişisel beta erişim
 kodunu sunucuda kontrol eder. Yalnızca yaşı kulüp tarafından önceden
 doğrulanmış kişilere ayrı kod verin; kodu paylaşmayın.
@@ -61,8 +61,8 @@ harfli hex kod üretin. Örneğin yerel güvenli terminalde
 Kodun SHA-256 hex özetini, virgülle ayrılmış en fazla 100 özet içeren
 `BETA_ADULT_HASHES` Worker secret'ına ekleyin. Ham kodu veya Gemini
 anahtarını depoya koymayın. Erişimi kaldırmak için ilgili özeti secret'tan
-çıkarın. Kullanıcıya kodu özel kanaldan iletin. Kod, doğum tarihi ve
-onaylar Gemini token isteğine aktarılmaz ve uygulama veritabanına yazılmaz.
+çıkarın. Kullanıcıya kodu özel kanaldan iletin. Kod ve
+onaylar Gemini token isteğine aktarılmaz ve uygulama veritabanına yazılmaz. İlk başarılı erişimden sonra imzalı, HttpOnly oturum çerezi 24 saat boyunca kodu tekrar girme gereğini kaldırır; onaylar her görüşmede alınır.
 
 Yayın öncesinde kulübün KVKK metnini ve Google veri işleme koşullarını
 onaylaması, gerçek D1 bağlamasının ve Worker secret'larının yapılandırılması

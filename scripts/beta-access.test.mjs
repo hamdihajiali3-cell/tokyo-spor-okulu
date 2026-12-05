@@ -25,10 +25,10 @@ test('live endpoint rejects unapproved or underage requests and issues only a sh
  for(const path of ['0001_initial.sql','0002_live_queue.sql'])db.exec(readFileSync(new URL('../migrations/'+path,import.meta.url),'utf8'));
  const env={LIVE_ENABLED:'true',GEMINI_FREE_TIER_CONFIRMED:'true',GEMINI_API_KEY:'test-server-key',RATE_SECRET:'test-rate-key',BETA_ADULT_HASHES:hash,DB:{prepare(q){return {bind(...args){return {first:async()=>db.prepare(q).get(...args),run:async()=>db.prepare(q).run(...args)}}}}}};
  const origin='https://tokyosporokulu.com.tr';
- const request=(data)=>worker.fetch(new Request(origin+'/api/live-token',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
- const valid={birthDate:'1990-01-01',betaCode:code,consent:true,noticeAcknowledged:true,termsAccepted:true,language:'tr'};
+ const request=(data,cookie='')=>worker.fetch(new Request(origin+'/api/live-token',{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
+ const valid={betaCode:code,consent:true,noticeAcknowledged:true,termsAccepted:true,language:'tr'};
  const original=globalThis.fetch;let calls=0;
- globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers['x-goog-api-key'],'test-server-key');const data=JSON.parse(options.body);assert.equal(data.uses,1);assert.ok(Date.parse(data.expireTime)-Date.now()<=180000);assert.ok(Date.parse(data.newSessionExpireTime)-Date.now()<=60000);assert.ok(!options.body.includes(code));assert.ok(!options.body.includes(valid.birthDate));return Response.json({name:'auth_tokens/test'});};
+ globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers['x-goog-api-key'],'test-server-key');const data=JSON.parse(options.body);assert.equal(data.uses,1);assert.ok(Date.parse(data.expireTime)-Date.now()<=180000);assert.ok(Date.parse(data.newSessionExpireTime)-Date.now()<=60000);assert.ok(!options.body.includes(code));return Response.json({name:'auth_tokens/test'});};
  try{
   assert.equal((await request({...valid,birthDate:'2020-01-01'})).status,400);
   assert.equal((await request({...valid,noticeAcknowledged:false})).status,400);
@@ -38,5 +38,11 @@ test('live endpoint rejects unapproved or underage requests and issues only a sh
   assert.equal(calls,0);
   const response=await request(valid);assert.equal(response.status,200);
   const body=await response.json();assert.equal(body.token,'auth_tokens/test');assert.equal(body.maxSeconds,120);assert.ok(!JSON.stringify(body).includes('test-server-key'));assert.equal(calls,1);
+  const cookie=response.headers.get('Set-Cookie').split(';')[0];
+  assert.match(cookie,/^__Host-tokyo-beta=/);
+  assert.equal((await request({...valid,betaCode:undefined},cookie)).status,200);
+  assert.equal((await request({...valid,betaCode:undefined},cookie+'0')).status,403);
+  env.BETA_ADULT_HASHES='b'.repeat(64);
+  assert.equal((await request({...valid,betaCode:undefined},cookie)).status,403);
  }finally{globalThis.fetch=original;db.close();}
 });
