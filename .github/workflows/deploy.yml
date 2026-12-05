@@ -1,0 +1,27 @@
+name: Deploy Tokyo to Cloudflare
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tokyo-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run check && npm run build
+      - name: Configure existing production database
+        run: sed -i 's/REPLACE_WITH_D1_DATABASE_ID/d7e56e97-82d5-4ac2-ab5d-7dde26d4b85c/' wrangler.toml
+      - name: Deploy Tokyo
+        run: npx wrangler deploy --keep-vars
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: aedcc2d95d250bc1ded6a980091251d7
