@@ -66,3 +66,14 @@ body{min-height:100vh;min-height:100dvh}
 .hero .visual:has(.hero-artwork)::before,.hero .visual:has(.hero-artwork)::after{display:none}
 .hero .visual .hero-artwork{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;clip-path:none;box-shadow:none;background:none}
 .hero .visual:has(.hero-artwork) .visualcorner,.hero .visual:has(.hero-artwork) .visualtag{display:none}
+
+/* Restore the original dark/red visual motion independently of the removed guide. */
+.hero .visual:has(.hero-artwork){animation:tokyo-glow 7s ease-in-out infinite;}
+.hero>div:first-child{animation:tokyo-enter .7s ease-out both}
+.hero .visual{transition:filter .3s ease}
+.pill{transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease}
+@media(hover:hover){.pill:hover{transform:translateY(-2px);box-shadow:0 0 22px #ff39494a}}
+#program[open]{animation:tokyo-enter .22s ease-out both}
+@keyframes tokyo-glow{50%{filter:brightness(1.09) drop-shadow(0 0 13px #f83c473d)}}
+@keyframes tokyo-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.hero>div:first-child,.hero .visual,#program[open]{animation:none!important}.pill{transition:none!important}}
