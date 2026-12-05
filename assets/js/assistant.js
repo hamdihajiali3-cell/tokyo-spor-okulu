@@ -1,6 +1,6 @@
 import {TokyoLive} from './tokyo-live.mjs?v=46';
 import {visitorRoute,visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=9';
-import {cleanTranscript, localAnswer, matchBranches} from './tokyo-knowledge.mjs?v=2';
+import {cleanTranscript, localAnswer} from './tokyo-knowledge.mjs?v=2';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
 
@@ -94,7 +94,7 @@ voiceAudio.addEventListener('playing', () => {
 for (const event of ['pause', 'ended', 'emptied', 'error']) {
   voiceAudio.addEventListener(event, () => { delete tokyo.dataset.clipPlaying; });
 }
-const idleMessage='Cihazda Türkçe soru sormak için mikrofona dokunun.';
+const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
 let conversation=null;
 let live=null;
 const notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
@@ -117,7 +117,6 @@ let hiddenTimer;
 let lastTap=-Infinity;
 let recognizer;
 let recognizerReady=false;
-let lastReplyClip;
 
 function getRecognizer(){
   if(!recognizer){
@@ -151,6 +150,7 @@ function end(message=idleMessage){
   if(live){const previous=live;live=null;previous.stop();}
   conversation=null;
   output.stop();
+  globalThis.speechSynthesis?.cancel();
   microphone.release();
   update('idle',message);
 }
@@ -245,15 +245,23 @@ async function respond(session, question, voice) {
   const reply = faqReplies.find(item => item.match.test(question.toLocaleLowerCase('tr-TR'))) || fallbackReply;
   const detailed = localAnswer(question);
   answerText.textContent = detailed || reply.text;
-  const clip = matchBranches(question).length && reply === fallbackReply ? 'programs' : reply.clip;
-  if (voice && clip !== lastReplyClip) {
-    lastReplyClip = clip;
+  const clip = !detailed || detailed===reply.text ? reply.clip : null;
+  if (voice && clip) {
     update('speaking', 'Tokyo konuşuyor…');
     try {
       await playClip(clip);
     } catch {
       if (current(session)) end('Yanıt sesi oynatılamadı. Tekrar dokunabilirsiniz.');
       return;
+    }
+  }
+  if (voice && !clip && current(session)) {
+    const speech=globalThis.speechSynthesis;
+    const localVoice=speech?.getVoices().find(v=>v.localService&&/^tr(?:-|$)/i.test(v.lang));
+    if(localVoice){
+      update('speaking','Tokyo konuşuyor…');
+      const utterance=new SpeechSynthesisUtterance(detailed);utterance.voice=localVoice;utterance.lang='tr-TR';
+      await new Promise(resolve=>{utterance.onend=resolve;utterance.onerror=resolve;speech.speak(utterance);});
     }
   }
   if (current(session)) {
@@ -295,7 +303,6 @@ function activateLegacy(){
 tokyo.addEventListener('tokyo-open',()=>{
   if (voiceOptions) voiceOptions.open = false;
   showVisitorRoute(null);
-  lastReplyClip = undefined;
   lastTap=-Infinity;
   update('idle',idleMessage);
   answerText.textContent=faqReplies.find(item=>item.clip==='greeting').text;
@@ -310,19 +317,31 @@ textForm.addEventListener('submit',e=>{
   end();textQuestion.value='';heardText.textContent='Sorunuz: '+q;
   conversation={};void respond(conversation,q,false);
 });
+function liveError(code){
+ const messages={'provider-quota':'Gemini kotası doldu. Daha sonra tekrar deneyin.','provider-auth':'Gemini bağlantı yetkisi geçersiz.','provider-model':'Gemini modeli veya bağlantı yapılandırması geçersiz.','voice-not-configured':'Sunucuda canlı görüşme etkin değil.','beta-access-required':'Özel davet bağlantınızı tekrar açın.'};
+ return messages[code]||'Canlı bağlantı kurulamadı ('+String(code||'unknown').replace(/[^a-z0-9-]/gi,'').slice(0,50)+').';
+}
+function activatePrimary(){
+ if(!tokyo.open||live)return;
+ if(betaRemembered){
+  if(!notice.checked||!terms.checked||!liveConsent.checked){voiceOptions.open=true;status.textContent='Canlı görüşme için onayları tamamlayın.';return;}
+  activateLive();return;
+ }
+ activateLegacy();
+}
 function activateLive(){
  if(!tokyo.open||live)return;
  if(!betaRemembered){status.textContent='Kulübün özel davet bağlantısını açın.';void refreshBeta();return;}
  if(!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='Gerekli onayları tamamlayın.';return;}
  end();tokyo.dispatchEvent(new Event('tokyo-stop-chime'));output.stop();
  let heard='',reply='',heardDone=false,replyDone=false;
- const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:()=>{if(live===session)end('Canlı bağlantı kurulamadı. Davet bağlantısını ve sunucu durumunu kontrol edin.');}}, {noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
+ const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:code=>{if(live===session)end(liveError(code));}}, {noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
  live=session;update('connecting','Canlı bağlantı kuruluyor…');stop.hidden=false;
- void session.start().then(()=>refreshBeta()).catch(()=>{if(live===session)end('Canlı bağlantı kurulamadı.');void refreshBeta();});
+ void session.start().then(()=>refreshBeta()).catch(error=>{if(live===session)end(liveError(error.message));void refreshBeta();});
 }
 document.querySelector('#tokyo-live-talk').addEventListener('click',activateLive);
 for(const field of [notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
-projection.addEventListener('click',activateLegacy);
+projection.addEventListener('click',activatePrimary);
 legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>{
   end('Görüşme sona erdi.');
