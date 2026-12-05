@@ -6,12 +6,13 @@ const points=dots.map((dot,i)=>({dot,y:Number(dot.dataset.y),r:Number(dot.datase
 function animateWave(t){if(!dialog.open){waveFrame=0;level=0;return;}if(t-lastFrame<40){waveFrame=requestAnimationFrame(animateWave);return;}lastFrame=t;const remote=room?[...room.remoteParticipants.values()]:[];const actual=Math.max(0,room?.localParticipant.audioLevel||0,...remote.map(p=>p.audioLevel||0));const target=Math.min(1,Math.sqrt(actual)*1.65);level+=(target-level)*(target>level?.34:.13);points.forEach(({dot,y,r,o,envelope,offset})=>{const phase=t/360-offset;const flow=.72*Math.sin(phase)+.28*Math.sin(phase*1.7+.8);const pulse=reduced.matches?0:.16*flow+level*(.42+.24*flow);const drift=reduced.matches?0:envelope*(7+level*17)*flow;dot.setAttribute('cy',String(50+y*(1+pulse)+drift));dot.setAttribute('r',String(r*(1+pulse*.6)));dot.setAttribute('opacity',String(Math.min(1,o*(1.15+pulse*.4))));});waveFrame=requestAnimationFrame(animateWave);}
 function startWave(){if(!waveFrame)waveFrame=requestAnimationFrame(animateWave);}
 
-const textToggle=document.querySelector('#tokyo-text-toggle');
-textToggle.addEventListener('click',()=>{const hide=dialog.dataset.textHidden!=='true';dialog.dataset.textHidden=String(hide);textToggle.setAttribute('aria-pressed',String(hide));textToggle.setAttribute('aria-label',hide?'Yazıları göster':'Yazıları gizle');});
+const textToggle=document.querySelector('#tokyo-text-toggle'),details=document.querySelector('#tokyo-details');
+function setDetails(hidden){details.hidden=hidden;textToggle.setAttribute('aria-expanded',String(!hidden));textToggle.setAttribute('aria-label',hidden?'Bilgileri göster':'Bilgileri gizle');}
+textToggle.addEventListener('click',()=>setDetails(!details.hidden));
 function show(state,message){dialog.dataset.state=state;status.textContent=message;}
-function reset(){clearTimeout(timer);timer=null;audio.replaceChildren();talk.hidden=false;talk.disabled=false;stop.hidden=true;consent.disabled=false;busy=false;}
+function reset(){setDetails(false);clearTimeout(timer);timer=null;audio.replaceChildren();talk.hidden=false;talk.disabled=false;stop.hidden=true;consent.disabled=false;busy=false;}
 async function end(message='Görüşme sona erdi.'){++epoch;const old=room;room=null;reset();show('idle',message);if(old)await old.disconnect().catch(()=>{});}
-async function start(){if(busy||room)return;if(!consent.checked){show('idle','Lütfen önce gizlilik bilgisini okuyup onaylayın.');consent.focus();return;}
+async function start(){if(busy||room)return;if(!consent.checked){setDetails(false);show('idle','Lütfen önce gizlilik bilgisini okuyup onaylayın.');consent.focus();return;}
  const LK=window.LivekitClient;if(!LK){show('idle','Sesli bağlantı yüklenemedi. Lütfen sayfayı yenileyin.');return;}
  busy=true;const run=++epoch;talk.disabled=true;consent.disabled=true;stop.hidden=false;show('idle','Bağlanıyor…');
  try{const r=new LK.Room({adaptiveStream:false,dynacast:false});room=r;
