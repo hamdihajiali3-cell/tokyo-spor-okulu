@@ -1,0 +1,225 @@
+.shell:has(.tokyo-masthead) {
+  padding: 0;
+  --gutter: clamp(22px, 5vw, 92px);
+  --landscape-position: left center;
+  --landscape-size: cover;
+  --landscape-shade: linear-gradient(90deg, #090609bd, #09060918 60%, #09060930);
+  --landscape: var(--landscape-shade), url("../tokyo-mountains-preview.jpg") var(--landscape-position) / var(--landscape-size) no-repeat #160408;
+  isolation: isolate;
+}
+
+.tokyo-masthead {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.shell:has(.tokyo-masthead)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--landscape);
+}
+
+.tokyo-masthead > .top,
+.tokyo-masthead > .hero,
+.tokyo-content {
+  margin-left: max(var(--gutter), env(safe-area-inset-left));
+  margin-right: max(var(--gutter), env(safe-area-inset-right));
+}
+
+.tokyo-masthead > .hero {
+  flex: 1;
+  isolation: auto;
+  margin-right: max(clamp(12px, 1.4vw, 24px), env(safe-area-inset-right));
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 90px);
+  padding-block: 24px 44px;
+}
+
+.tokyo-masthead .hero p {
+  color: #f0e5e6;
+}
+
+.tokyo-masthead .hero .actions button {
+  background: #170a0bbb;
+}
+
+.tokyo-emblem-wrap {
+  display: block;
+  justify-self: end;
+  align-self: start;
+  position: relative;
+  width: min(100%, 56svh, 640px);
+  aspect-ratio: 1;
+}
+
+.tokyo-emblem-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  box-shadow: 0 0 18px #ff344886, 0 0 48px #eb173461;
+  opacity: .5;
+  animation: tokyo-emblem-halo 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.tokyo-emblem {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: circle(50%);
+  mix-blend-mode: screen;
+}
+
+@media (max-width: 800px) {
+  .shell:has(.tokyo-masthead) {
+    --landscape-shade: linear-gradient(180deg, #09060949, #09060960 40%, #0906092b 65%, #09060996);
+    --landscape-position: left 33%;
+    --landscape-size: 155% auto;
+  }
+
+  .tokyo-masthead > .hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-evenly;
+    gap: clamp(24px, 5svh, 48px);
+    padding-block: 36px 52px;
+  }
+
+  .tokyo-emblem-wrap {
+    grid-row: 1;
+    justify-self: end;
+    width: min(61%, 28svh, 280px);
+    min-width: min(136px, 100%);
+  }
+
+  .tokyo-masthead .hero .actions .pill {
+    padding: 12px 15px;
+  }
+}
+
+
+
+.tokyo-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tokyo-atmosphere::after {
+  content: "";
+  position: absolute;
+}
+
+.tokyo-atmosphere::after {
+  inset: 0;
+  background: radial-gradient(ellipse at 73% 39%, #ff142a76, transparent 59%),
+              radial-gradient(ellipse at 46% 66%, #ff122e53, transparent 56%);
+  mix-blend-mode: screen;
+  opacity: .36;
+  animation: tokyo-red-glow 4s ease-in-out infinite;
+
+}
+
+@keyframes tokyo-emblem-halo {
+  0%, 100% { opacity: .12; }
+  50% { opacity: .86; }
+}
+
+
+
+.tokyo-trees {
+  position: absolute;
+  inset: 0;
+  mask-image: radial-gradient(ellipse 4.1% 8.1% at 0.5% 37%, black 0% 63%, transparent 100%);
+  mask-size: max(100%, 177.68vh) max(100%, 56.28vw);
+  mask-position: left center;
+  mask-repeat: no-repeat;
+}
+
+.tokyo-trees::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--landscape);
+  transform-origin: left 55%;
+  animation: tokyo-tree-sway 18s ease-in-out infinite;
+}
+
+@keyframes tokyo-tree-sway {
+  0%, 100% { transform: skewX(0); }
+  22% { transform: skewX(0.5deg); }
+  38% { transform: skewX(4.1deg); }
+  55% { transform: skewX(0.8deg); }
+  68% { transform: skewX(2.3deg); }
+  82% { transform: skewX(0); }
+}
+
+@media (max-width: 800px) {
+  .tokyo-trees {
+    mask-size: 155% 87.23vw;
+    mask-position: left 33%;
+  }
+
+  .tokyo-trees::before {
+    transform-origin: left calc(33% + 19.19vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tokyo-trees { display: none; }
+}
+.tokyo-cloud {
+  position: absolute;
+  inset: 0;
+  mask-repeat: no-repeat;
+  mask-size: 100% max(100%, 56.28vw);
+  mask-position: center;
+}
+
+.tokyo-cloud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--landscape);
+  transform-origin: left center;
+  animation: tokyo-original-clouds 14s ease-in-out infinite alternate;
+}
+
+.tokyo-cloud-sky {
+  mask-image: linear-gradient(black 0% 18%, transparent 23%);
+}
+
+.tokyo-cloud-valley {
+  mask-image: linear-gradient(transparent 52%, black 61% 72%, transparent 82%);
+}
+
+.tokyo-cloud-valley::before {
+  animation-duration: 18s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes tokyo-original-clouds {
+  from { transform: translateX(-3%) scaleX(1.07); }
+  to { transform: scaleX(1.07); }
+}
+
+@media (max-width: 800px) {
+  .tokyo-cloud {
+    mask-size: 100% 87.23vw;
+    mask-position: left 33%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tokyo-cloud { display: none; }
+}
+@keyframes tokyo-red-glow {
+  0%, 100% { opacity: .05; }
+  50% { opacity: .58; }
