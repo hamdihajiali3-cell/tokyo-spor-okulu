@@ -93,6 +93,8 @@ for (const event of ['pause', 'ended', 'emptied', 'error']) {
 }
 const idleMessage='Türkçe konuşmak için mikrofona dokunun.';
 let conversation=null;
+let onlineConsent=false;
+let publicAI=false;
 let live=null;
 const notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
 let betaRemembered=false;
@@ -100,9 +102,10 @@ let liveAvailable=false;
 let accessChecked=false;
 const modeLabel=document.querySelector('#tokyo-voice-mode');
 async function refreshBeta(){
- try{const [r,server]=await Promise.all([fetch("/api/beta-session",{cache:"no-store"}),fetch("/api/status",{cache:"no-store"})]);betaRemembered=r.ok&&(await r.json()).approved===true;liveAvailable=server.ok&&(await server.json()).live===true;}catch{betaRemembered=false;liveAvailable=false;}
+ try{const [r,server]=await Promise.all([fetch("/api/beta-session",{cache:"no-store"}),fetch("/api/status",{cache:"no-store"})]);betaRemembered=r.ok&&(await r.json()).approved===true;const settings=server.ok?await server.json():{};liveAvailable=settings.live===true;publicAI=settings.ai===true;}catch{betaRemembered=false;liveAvailable=false;}
  accessChecked=true;
- modeLabel.textContent=betaRemembered&&liveAvailable?"Canlı ses · Gemini":"Yerel ses · "+(liveAvailable?"Canlı erişim için özel davet gerekir.":"Canlı sunucu hazır değil.");
+ modeLabel.textContent=betaRemembered&&liveAvailable?'Canlı ses · Gemini':publicAI?'Sesli asistan · Tokyo AI':'Yerel ses';
+ if(!publicAI||betaRemembered||onlineConsent)document.querySelector('#tokyo-public-consent').hidden=true;
  voiceOptions.hidden=!betaRemembered;
  if(!betaRemembered)voiceOptions.open=false;
 }
@@ -244,7 +247,14 @@ async function respond(session, question, voice) {
   if (openVisitorDestination(route)) return;
   const reply = faqReplies.find(item => item.match.test(question.toLocaleLowerCase('tr-TR'))) || fallbackReply;
   const greeting=/^(?:merhaba|meraba|mrhaba|selam|salam|gunaydin|iyi aksamlar)(?:\s+(?:tokyo|nasilsin|naber))?$/.test(normalize(question));
-  const detailed = greeting ? faqReplies.find(item=>item.clip==='greeting').text : localAnswer(question);
+  let detailed = greeting ? faqReplies.find(item=>item.clip==='greeting').text : localAnswer(question);
+  if(voice&&publicAI&&onlineConsent&&!greeting){
+    update('thinking','Tokyo düşünüyor…');
+    try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,consent:true,voice:false,history:session.history||[]}),signal:AbortSignal.timeout(12000)});
+      if(r.ok){const data=await r.json();if(typeof data.answer==='string'&&data.answer.trim()){detailed=data.answer;session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:detailed}].slice(-4);}}
+    }catch{}
+    if(!current(session))return;
+  }
   answerText.textContent = detailed || reply.text;
   const clip = greeting ? 'greeting' : (!detailed || detailed===reply.text ? reply.clip : null);
   if (voice && clip) {
@@ -341,6 +351,8 @@ function activateLive(){
 document.querySelector('#tokyo-live-talk').addEventListener('click',activateLive);
 for(const field of [notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
 projection.addEventListener('click',activatePrimary);
+document.querySelector('#tokyo-public-allow').addEventListener('click',()=>{onlineConsent=true;document.querySelector('#tokyo-public-consent').hidden=true;activateLegacy();});
+document.querySelector('#tokyo-public-local').addEventListener('click',()=>{onlineConsent=false;document.querySelector('#tokyo-public-consent').hidden=true;activateLegacy();});
 stop.addEventListener('click',()=>{
   end('Görüşme sona erdi.');
   heardText.textContent='';
@@ -349,6 +361,8 @@ stop.addEventListener('click',()=>{
 tokyo.addEventListener('close',()=>{
   clearTimeout(hiddenTimer);
   lastTap=-Infinity;
+  onlineConsent=false;
+  document.querySelector('#tokyo-public-consent').hidden=true;
   end();
   answerText.textContent='';
   heardText.textContent='';

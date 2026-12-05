@@ -177,7 +177,7 @@ if(p==='/api/assistant'&&m==='POST'){
  let audio=null;
  // Only the generated reply (which may reflect the question), never the microphone,
  // is sent to Gemini. Enable separately after confirming data handling, transfer rules and account terms.
- if(d.voice===true&&env.TTS_ENABLED==='true'&&env.GEMINI_API_KEY&&env.DB&&env.RATE_SECRET){
+ if(d.voice===true&&env.TTS_ENABLED==='true'&&env.GEMINI_API_KEY&&env.DB&&env.RATE_SECRET&&await validBetaSession(req,env.BETA_ADULT_HASHES,env.RATE_SECRET)){
    if(await limit(req,env,'tts',15)&&await dailyLimit(env,'tts',60)){
      try{audio=await charonSpeech(answer,env)}catch{}
    }
