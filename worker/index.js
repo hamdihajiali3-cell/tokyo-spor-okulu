@@ -107,6 +107,16 @@ if(p==='/api/health'){
 if(p==='/api/status'&&m==='GET')return json({registrations:false,liveConcurrent:concurrentLimit(env.LIVE_CONCURRENT),live:env.LIVE_ENABLED==='true'&&env.GEMINI_FREE_TIER_CONFIRMED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET&&!!env.BETA_ADULT_HASHES,tts:env.TTS_ENABLED==='true'&&!!env.GEMINI_API_KEY&&!!env.DB&&!!env.RATE_SECRET,ai:env.AI_ENABLED==='true'&&!!env.AI&&!!env.DB&&!!env.RATE_SECRET});
 
 if(p==='/api/beta-session'&&m==='GET')return json({approved:await validBetaSession(req,env.BETA_ADULT_HASHES,env.RATE_SECRET)});
+if(p==='/api/beta-session'&&m==='POST'){
+ if(!env.RATE_SECRET||!env.DB||!env.BETA_ADULT_HASHES)return fail('voice-not-configured',503);
+ if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
+ if(!await limit(req,env,'beta-login',20))return fail('pilot-limit',429);
+ const d=await body(req);
+ if(!d||Object.keys(d).length!==1||!await betaApproved(d.code,env.BETA_ADULT_HASHES))return fail('beta-access-required',403);
+ const response=json({approved:true});
+ response.headers.set('Set-Cookie',await issueBetaSession(d.code,env.RATE_SECRET));
+ return response;
+}
 if(p==='/api/live-release'&&m==='POST'){
  if(!env.DB)return fail('voice-not-configured',503);
  if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
@@ -116,9 +126,9 @@ if(p==='/api/live-release'&&m==='POST'){
 if(p==='/api/live-token'&&m==='POST'){
  if(env.LIVE_ENABLED!=='true'||env.GEMINI_FREE_TIER_CONFIRMED!=='true'||!env.GEMINI_API_KEY||!env.DB||!env.RATE_SECRET||!env.BETA_ADULT_HASHES)return fail('voice-not-configured',503);
  if(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return fail('same-origin-required',403);
- const d=await body(req);if(!d||d.consent!==true||d.noticeAcknowledged!==true||d.termsAccepted!==true||d.language!=='tr'||Object.keys(d).some(k=>!['betaCode','consent','noticeAcknowledged','termsAccepted','language','ticket'].includes(k)))return fail('consent-required',400);
+ const d=await body(req);if(!d||d.consent!==true||d.noticeAcknowledged!==true||d.termsAccepted!==true||d.language!=='tr'||Object.keys(d).some(k=>!['consent','noticeAcknowledged','termsAccepted','language','ticket'].includes(k)))return fail('consent-required',400);
  const remembered=await validBetaSession(req,env.BETA_ADULT_HASHES,env.RATE_SECRET);
- if(!remembered&&!await betaApproved(d.betaCode,env.BETA_ADULT_HASHES))return fail('beta-access-required',403);
+ if(!remembered)return fail('beta-access-required',403);
  let ticket=d.ticket;
  if(ticket===undefined){
   if(!await limit(req,env,'live',boundedQuota(env.LIVE_SESSIONS_PER_IP_HOUR,60,60)))return fail('pilot-limit',429);
@@ -143,7 +153,6 @@ if(p==='/api/live-token'&&m==='POST'){
  const token=await r.json();if(typeof token.name!=='string'||!token.name.startsWith('auth_tokens/'))return fail('invalid-provider-response',502);
  issued=true;
  const response=json({token:token.name,model:setup.model,version:apiVersion,maxSeconds:seconds,setup,ticket});
- if(!remembered)response.headers.set('Set-Cookie',await issueBetaSession(d.betaCode,env.RATE_SECRET));
  return response;
  }finally{if(!issued)await release(env.DB,ticket);}
 }

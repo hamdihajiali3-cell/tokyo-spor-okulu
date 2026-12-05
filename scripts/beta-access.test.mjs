@@ -26,7 +26,8 @@ test('live endpoint rejects unapproved or underage requests and issues only a sh
  const env={LIVE_ENABLED:'true',GEMINI_FREE_TIER_CONFIRMED:'true',GEMINI_API_KEY:'test-server-key',RATE_SECRET:'test-rate-key',BETA_ADULT_HASHES:hash,DB:{prepare(q){return {bind(...args){return {first:async()=>db.prepare(q).get(...args),run:async()=>db.prepare(q).run(...args)}}}}}};
  const origin='https://tokyosporokulu.com.tr';
  const request=(data,cookie='')=>worker.fetch(new Request(origin+'/api/live-token',{method:'POST',headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
- const valid={betaCode:code,consent:true,noticeAcknowledged:true,termsAccepted:true,language:'tr'};
+ const valid={consent:true,noticeAcknowledged:true,termsAccepted:true,language:'tr'};
+ const login=(code)=>worker.fetch(new Request(origin+'/api/beta-session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code})}),env);
  const original=globalThis.fetch;let calls=0;
  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers['x-goog-api-key'],'test-server-key');const data=JSON.parse(options.body);assert.equal(data.uses,1);assert.ok(Date.parse(data.expireTime)-Date.now()<=180000);assert.ok(Date.parse(data.newSessionExpireTime)-Date.now()<=60000);assert.ok(!options.body.includes(code));return Response.json({name:'auth_tokens/test'});};
  try{
@@ -34,11 +35,13 @@ test('live endpoint rejects unapproved or underage requests and issues only a sh
   assert.equal((await request({...valid,noticeAcknowledged:false})).status,400);
   assert.equal((await request({...valid,termsAccepted:false})).status,400);
   assert.equal((await request({...valid,consent:false})).status,400);
-  assert.equal((await request({...valid,betaCode:'b'.repeat(64)})).status,403);
+  assert.equal((await request(valid)).status,403);
+  assert.equal((await login('b'.repeat(64))).status,403);
+  const auth=await login(code);assert.equal(auth.status,200);
+  const cookie=auth.headers.get('Set-Cookie').split(';')[0];
   assert.equal(calls,0);
-  const response=await request(valid);assert.equal(response.status,200);
+  const response=await request(valid,cookie);assert.equal(response.status,200);
   const body=await response.json();assert.equal(body.token,'auth_tokens/test');assert.equal(body.maxSeconds,120);assert.ok(!JSON.stringify(body).includes('test-server-key'));assert.equal(calls,1);
-  const cookie=response.headers.get('Set-Cookie').split(';')[0];
   assert.match(cookie,/^__Host-tokyo-beta=/);
   assert.equal((await request({...valid,betaCode:undefined},cookie)).status,200);
   assert.equal((await request({...valid,betaCode:undefined},cookie+'0')).status,403);

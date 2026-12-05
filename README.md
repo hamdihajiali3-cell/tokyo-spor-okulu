@@ -61,8 +61,8 @@ harfli hex kod üretin. Örneğin yerel güvenli terminalde
 Kodun SHA-256 hex özetini, virgülle ayrılmış en fazla 100 özet içeren
 `BETA_ADULT_HASHES` Worker secret'ına ekleyin. Ham kodu veya Gemini
 anahtarını depoya koymayın. Erişimi kaldırmak için ilgili özeti secret'tan
-çıkarın. Kullanıcıya kodu özel kanaldan iletin. Kod ve
-onaylar Gemini token isteğine aktarılmaz ve uygulama veritabanına yazılmaz. İlk başarılı erişimden sonra imzalı, HttpOnly oturum çerezi 24 saat boyunca kodu tekrar girme gereğini kaldırır; onaylar her görüşmede alınır.
+çıkarın. Kullanıcıya https://tokyosporokulu.com.tr/#beta=KOD biçimindeki özel davet bağlantısını güvenli özel kanaldan iletin. Kodu elle girmek gerekmez. Kod ve
+onaylar Gemini token isteğine aktarılmaz ve uygulama veritabanına yazılmaz. Özel davet bağlantısı açıldığında imzalı, HttpOnly oturum çerezi 24 saat boyunca kodu tekrar girme gereğini kaldırır; onaylar her görüşmede alınır.
 
 Yayın öncesinde kulübün KVKK metnini ve Google veri işleme koşullarını
 onaylaması, gerçek D1 bağlamasının ve Worker secret'larının yapılandırılması

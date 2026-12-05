@@ -97,10 +97,22 @@ for (const event of ['pause', 'ended', 'emptied', 'error']) {
 const idleMessage='Cihazda Türkçe soru sormak için mikrofona dokunun.';
 let conversation=null;
 let live=null;
-const betaCode=document.querySelector("#tokyo-beta-code"),notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
+const notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
 let betaRemembered=false;
-async function refreshBeta(){try{const r=await fetch("/api/beta-session",{cache:"no-store"});betaRemembered=r.ok&&(await r.json()).approved===true;}catch{betaRemembered=false;}document.querySelector("#tokyo-beta-label").hidden=betaRemembered;}
-void refreshBeta();
+const betaStatus=document.querySelector("#tokyo-beta-status");
+async function refreshBeta(){
+ try{const r=await fetch("/api/beta-session",{cache:"no-store"});betaRemembered=r.ok&&(await r.json()).approved===true;}catch{betaRemembered=false;}
+ betaStatus.textContent=betaRemembered?'Canlı erişiminiz hazır.':'Canlı beta için kulübün özel davet bağlantısını açın.';
+}
+async function openBetaInvite(){
+ const match=location.hash.match(/^#beta=([a-f0-9]{64})$/);
+ if(match){
+  history.replaceState(null,'',location.pathname+location.search);
+  try{await fetch('/api/beta-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:match[1]})});}catch{}
+ }
+ await refreshBeta();
+}
+void openBetaInvite();
 let hiddenTimer;
 let lastTap=-Infinity;
 let recognizer;
@@ -300,15 +312,16 @@ textForm.addEventListener('submit',e=>{
 });
 function activateLive(){
  if(!tokyo.open||live)return;
- if((!betaRemembered&&!/^[a-f0-9]{64}$/.test(betaCode.value))||!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='Kişisel beta kodu ve gerekli onayları tamamlayın.';return;}
+ if(!betaRemembered){status.textContent='Kulübün özel davet bağlantısını açın.';void refreshBeta();return;}
+ if(!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='Gerekli onayları tamamlayın.';return;}
  end();tokyo.dispatchEvent(new Event('tokyo-stop-chime'));output.stop();
  let heard='',reply='',heardDone=false,replyDone=false;
- const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:()=>{if(live===session)end('Canlı bağlantı kurulamadı. Beta kodunu ve sunucu durumunu kontrol edin.');}}, {...(betaRemembered?{}:{betaCode:betaCode.value}),noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
+ const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:()=>{if(live===session)end('Canlı bağlantı kurulamadı. Davet bağlantısını ve sunucu durumunu kontrol edin.');}}, {noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
  live=session;update('connecting','Canlı bağlantı kuruluyor…');stop.hidden=false;
  void session.start().then(()=>refreshBeta()).catch(()=>{if(live===session)end('Canlı bağlantı kurulamadı.');void refreshBeta();});
 }
 document.querySelector('#tokyo-live-talk').addEventListener('click',activateLive);
-for(const field of [betaCode,notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
+for(const field of [notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
 projection.addEventListener('click',activateLegacy);
 legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>{
@@ -322,7 +335,7 @@ tokyo.addEventListener('close',()=>{
   end();
   answerText.textContent='';
   heardText.textContent='';
-  textQuestion.value="";betaCode.value="";notice.checked=false;terms.checked=false;liveConsent.checked=false;
+  textQuestion.value="";notice.checked=false;terms.checked=false;liveConsent.checked=false;
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
