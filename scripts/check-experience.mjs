@@ -1,32 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {localAnswer} from '../assets/js/tokyo-knowledge.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
-const [html,site,assistant,css,base,headers,worker]=await Promise.all(['index.html','assets/js/site.js','assets/js/assistant.js','assets/css/tokyo-assistant.css','assets/css/site.css','_headers','worker/index.js'].map(read));
-assert.match(site,/assistant\.showModal\(\);assistant\.dispatchEvent/,'Open synchronously before audio');
-assert.match(site,/dialog:not\(#assistant\)/,'No backdrop click closes assistant');
-assert.match(css,/height:100dvh;max-height:none/);assert.match(css,/animation:none!important;transition:none!important/);
-assert.match(base,/\.shell\{width:100%;max-width:none/);
-assert.match(html,/modulepreload[^>]+assistant\.js\?v=22/);
-assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=22"/);
-assert.match(assistant,/void listen\(session\)/);assert.match(assistant,/tokyo-stop-chime/);
-assert.match(headers,/\/assets\/asr\/model\/\*/);assert.match(worker,/public, max-age=3600/);
-console.log('Tokyo experience static regression checks passed');
-
-const [recognizer,recording]=await Promise.all(['assets/asr/recognizer-worker.mjs','assets/js/tokyo-microphone.mjs'].map(read));
-assert.match(recognizer,/modified_beam_search/);assert.match(recognizer,/samples\.subarray\(offset, offset \+ chunkSize\)/);assert.match(recording,/const normalized = Float32Array\.from/);assert.match(html,/id="tokyo-heard"/);
-console.log('Voice input and transcript wiring checks passed');
-
-assert.match(assistant,/playClip\('greeting'\)/);assert.match(assistant,/await speakFailure/);assert.match(worker,/audio\/mpeg/);console.log('Voice output and recognition-independent greeting checks passed');
-
-assert.match(assistant,/fetch\('\/api\/assistant'/);assert.doesNotMatch(assistant,/function reply\(/);assert.match(worker,/identityAnswer\(q\)/);assert.match(worker,/voice:'Charon'/);assert.match(html,/tokyo-cloud-consent/);
-
-assert.match(assistant,/new TokyoLive/);assert.match(html,/tokyo-live-consent/);assert.match(worker,/liveConnectConstraints/);
-
-assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_IP_HOUR,60,60\)/);
-assert.match(worker,/boundedQuota\(env\.LIVE_SESSIONS_PER_DAY,10000,10000\)/);
-console.log('Tokyo live application quota defaults verified');
-
-assert.match(worker,/reserve\(env\.DB,ticket,Date\.now\(\),concurrentLimit/);
-assert.match(worker,/\/api\/live-release/);
-assert.match(assistant,/Beklemeyi iptal et/);
-console.log('Tokyo live queue wiring verified');
+const [html,assistant,worker]=await Promise.all(['index.html','assets/js/assistant.js','worker/index.js'].map(read));
+assert.doesNotMatch(html,/tokyo-cloud-consent|tokyo-live-consent|tokyo-microphone|voice-test/);
+assert.doesNotMatch(assistant,/fetch\(|getUserMedia|WebSocket|speechRecognition/i);
+assert.doesNotMatch(worker,/generativelanguage|env\.AI\.run/);
+assert.match(worker,/410/);
+assert.ok(localAnswer('Kayıt nasıl yapılır?'));
+console.log('Local guide checks passed');

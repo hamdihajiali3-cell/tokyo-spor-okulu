@@ -14,22 +14,7 @@ custom_domain = true
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/assets/audio/tokyo/*"]
-
-[vars]
-LIVE_CONCURRENT = "5"
-LIVE_SESSIONS_PER_IP_HOUR = "60"
-LIVE_SESSIONS_PER_DAY = "10000"
-LIVE_ENABLED = "false"
-GEMINI_FREE_TIER_CONFIRMED = "false"
-GEMINI_MODEL = "gemini-3.8-live"
-AI_ENABLED = "true"
-TTS_ENABLED = "false"
-TTS_MODEL = "gemini-3.8-flash-lite-tts"
-AI_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
-
-[ai]
-binding = "AI"
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"

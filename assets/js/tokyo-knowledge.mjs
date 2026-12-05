@@ -26,7 +26,7 @@ const direct=[
  [/ders saat|program|ne zaman|hangi gun/,'Ders günleri ve saatleri için güncel bilgiyi kulüpten alabilirsin.'],
  [/kayit|basvur|uye|deneme/,'Kayıt başvurusu yalnızca WhatsApp üzerinden yapılır. Branşını seçip kulüple görüşebilirsin. Kesin kayıt kulübün onayına bağlıdır.'],
  [/brans|hangi spor|hangi ders|sporlar/,'Tokyo’da '+CLUB.branches.join(', ')+' branşları bulunur. İstersen bunlardan birini ayrıntılı anlatabilirim.'],
- [/sen kimsin|adin ne|ne yapabilirsin/,'Ben Tokyo Spor Okulu’nun Türkçe sesli asistanıyım. Kulüp, web sitesi, tasarımcı, iletişim, spor branşları ve kayıt hakkında bilgi verebilirim.'],
+ [/sen kimsin|adin ne|ne yapabilirsin/,'Ben Tokyo Spor Okulu’nun Türkçe yerel bilgi rehberiyim. Kulüp, web sitesi, tasarımcı, iletişim, spor branşları ve kayıt hakkında bilgi verebilirim.'],
  [/tesekkur|sag ol/,'Rica ederim. Başka bir konuda da yardımcı olabilirim.'],
  [/^merhaba$|^selam$|nasilsin|gunaydin|iyi aksamlar/,'Merhaba, ben Tokyo. Kulüp veya spor branşları hakkında neyi merak ediyorsun?']
 ];
