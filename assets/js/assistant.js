@@ -1,3 +1,4 @@
+import {streamAnswer} from './tokyo-stream.mjs?v=1';
 import {TokyoLive} from './tokyo-live.mjs?v=46';
 import {visitorRoute,visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=9';
 import {cleanTranscript, localAnswer, normalize} from './tokyo-knowledge.mjs?v=2';
@@ -151,6 +152,7 @@ function update(state,message){
 
 function end(message=idleMessage){
   if(live){const previous=live;live=null;previous.stop();}
+  conversation?.abort?.abort();
   conversation=null;
   output.stop();
   globalThis.speechSynthesis?.cancel();
@@ -250,9 +252,41 @@ async function respond(session, question, voice) {
   let detailed = greeting ? faqReplies.find(item=>item.clip==='greeting').text : localAnswer(question);
   if(voice&&publicAI&&onlineConsent&&!greeting){
     update('thinking','Tokyo düşünüyor…');
-    try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,consent:true,voice:false,history:session.history||[]}),signal:AbortSignal.timeout(12000)});
-      if(r.ok){const data=await r.json();if(typeof data.answer==='string'&&data.answer.trim()){detailed=data.answer;session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:detailed}].slice(-4);}}
-    }catch{}
+    let streamed='', pending='', spoken=Promise.resolve();
+    session.abort=new AbortController();
+    const timer=setTimeout(()=>session.abort.abort(),25000);
+    const speech=globalThis.speechSynthesis;
+    const localVoice=speech?.getVoices().find(v=>v.localService&&/^tr(?:-|$)/i.test(v.lang));
+    const enqueue=fragment=>{
+      if(!fragment.trim()||!localVoice)return;
+      spoken=spoken.then(()=>new Promise(resolve=>{
+        if(!current(session))return resolve();
+        update('speaking','Tokyo konuşuyor…');
+        const utterance=new SpeechSynthesisUtterance(fragment.trim());
+        utterance.voice=localVoice;utterance.lang='tr-TR';
+        utterance.onend=resolve;utterance.onerror=resolve;speech.speak(utterance);
+      }));
+    };
+    try{
+      const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,consent:true,voice:false,stream:true,history:session.history||[]}),signal:session.abort.signal});
+      await streamAnswer(r,part=>{
+        if(!current(session))return;
+        streamed+=part;pending+=part;
+        const chunks=pending.split(/(?<=[.!?])\s+/);
+        pending=chunks.pop();
+        for(const chunk of chunks)enqueue(chunk);
+      });
+      enqueue(pending);
+      if(streamed.trim()){
+        detailed=streamed.trim();
+        session.history=[...(session.history||[]),{role:'user',content:question},{role:'assistant',content:detailed.slice(0,500)}].slice(-4);
+        await spoken;
+        if(localVoice&&current(session)){microphone.release();void listen(session);return;}
+      }
+    }catch{
+      if(streamed.trim()){enqueue(pending);await spoken;if(localVoice&&current(session)){microphone.release();void listen(session);return;}}
+    }finally{clearTimeout(timer);}
+
     if(!current(session))return;
   }
   answerText.textContent = detailed || reply.text;
