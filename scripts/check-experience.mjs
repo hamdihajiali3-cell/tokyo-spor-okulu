@@ -6,8 +6,8 @@ assert.match(site,/assistant\.showModal\(\);assistant\.dispatchEvent/,'Open sync
 assert.match(site,/dialog:not\(#assistant\)/,'No backdrop click closes assistant');
 assert.match(css,/height:100dvh;max-height:none/);assert.match(css,/animation:none!important;transition:none!important/);
 assert.match(base,/\.shell\{width:100%;max-width:none/);
-assert.match(html,/modulepreload[^>]+assistant\.js\?v=45/);
-assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=45"/);
+assert.match(html,/modulepreload[^>]+assistant\.js\?v=46/);
+assert.match(html,/script type="module" src="assets\/js\/assistant\.js\?v=46"/);
 assert.match(assistant,/void listen\(session\)/);assert.match(assistant,/tokyo-stop-chime/);
 assert.match(headers,/\/assets\/asr\/model\/\*/);assert.match(worker,/public, max-age=3600/);
 console.log('Tokyo experience static regression checks passed');
@@ -18,7 +18,7 @@ console.log('Voice input and transcript wiring checks passed');
 
 assert.match(assistant,/playClip\('greeting'\)/);assert.match(assistant,/await speakFailure/);assert.match(worker,/audio\/mpeg/);console.log('Voice output and recognition-independent greeting checks passed');
 
-assert.doesNotMatch(assistant,/fetch\(|new TokyoLive/);
+assert.match(assistant,/new TokyoLive/);
 assert.match(assistant,/await playClip\(clip\)/);
 assert.match(assistant,/projection.addEventListener\('click',activateLegacy\)/);
 assert.match(worker,/bidiGenerateContentSetup:setup/);

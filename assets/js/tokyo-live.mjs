@@ -18,7 +18,7 @@ export class Resampler{
 }
 const to64=bytes=>btoa(String.fromCharCode(...bytes));
 export class TokyoLive{
- constructor(callbacks){this.cb=callbacks;this.closed=false;this.ready=false;this.nodes=new Set();this.nextTime=0;this.queue=Promise.resolve();this.abort=new AbortController();this.startupAudio=[];this.collectStartupAudio=false;}
+ constructor(callbacks,access={}){this.access=access;this.cb=callbacks;this.closed=false;this.ready=false;this.nodes=new Set();this.nextTime=0;this.queue=Promise.resolve();this.abort=new AbortController();this.startupAudio=[];this.collectStartupAudio=false;}
  async start(){
   const Context=globalThis.AudioContext||globalThis.webkitAudioContext;
   if(!Context||!navigator.mediaDevices?.getUserMedia)throw Error('unsupported');
@@ -57,7 +57,7 @@ export class TokyoLive{
   for(;;){
    if(this.closed)throw Error('cancelled');
    if(Date.now()>=deadline)throw Error('queue-expired');
-   const payload={adult:true,consent:true,language:'tr',...(this.ticket?{ticket:this.ticket}:{})};
+   const payload={...this.access,language:'tr',...(this.ticket?{ticket:this.ticket}:{})};
    const res=await fetch('/api/live-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:this.abort.signal});
    const data=await res.json();
    if(typeof data.ticket==='string'&&/^[a-f0-9-]{36}$/i.test(data.ticket))this.ticket=data.ticket;
@@ -163,7 +163,7 @@ export class TokyoLive{
  clearAudio(){for(const n of this.nodes){n.onended=null;try{n.stop();}catch{}n.disconnect();}this.nodes.clear();this.nextTime=0;}
  fail(code){if(this.closed)return;this.stop();this.cb.error(code);}
  stop(){
-  if(this.closed)return;this.closed=true;this.ready=false;this.collectStartupAudio=false;this.startupAudio.length=0;this.abort.abort();clearTimeout(this.setupTimer);clearTimeout(this.sessionTimer);this.clearAudio();
+  if(this.closed)return;this.closed=true;this.ready=false;this.access={};this.collectStartupAudio=false;this.startupAudio.length=0;this.abort.abort();clearTimeout(this.setupTimer);clearTimeout(this.sessionTimer);this.clearAudio();
   if(this.socket){this.socket.onclose=null;this.socket.onerror=null;this.socket.onmessage=null;try{this.socket.close();}catch{}}
   this.releaseTicket();
   for(const t of this.stream?.getTracks()||[])t.stop();

@@ -61,7 +61,7 @@ test('static policy supports Turkish audio without inline scripts or fallback ad
   assert.match(headers, /media-src 'self' blob:/);
   assert.match(headers, /\/admin\s+Cache-Control: no-store/);
   assert.doesNotMatch(index, /\son(?:load|error)=/);
-  assert.doesNotMatch(headers, /generativelanguage/);
+  assert.match(headers, /wss:\/\/generativelanguage\.googleapis\.com/);
   assert.match(admin, /<input type="password" id="adminKey"/);
   assert.doesNotMatch(admin, /name="key"/);
   for (const [notice, form] of [['admin-access-notice', 'login'], ['admin-gallery-notice', 'galleryForm']]) {
@@ -96,7 +96,8 @@ test('privacy info precedes WhatsApp handoff and offline assistant controls', as
     assert.ok(start >= 0 && end > start);
     assert.ok(index.slice(start, end).includes('href="kvkk.html"'));
   }
-  assert.doesNotMatch(index, /id="tokyo-(live|cloud)-consent"/);
+  assert.match(index, /id="tokyo-live-consent"/);
+  assert.doesNotMatch(index, /id="tokyo-cloud-consent"/);
 });
 
 test('branch and assistant registration handoffs explain the transfer separately from the action', async () => {

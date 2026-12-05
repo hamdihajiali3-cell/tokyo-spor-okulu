@@ -1,4 +1,5 @@
-import {visitorRoute} from './tokyo-visitor-route.mjs?v=9';
+import {TokyoLive} from './tokyo-live.mjs?v=46';
+import {visitorRoute,visitorRouteFromAction} from './tokyo-visitor-route.mjs?v=9';
 import {cleanTranscript, localAnswer, matchBranches} from './tokyo-knowledge.mjs?v=2';
 import {TokyoMicrophone} from './tokyo-microphone.mjs?v=17';
 import {TokyoAudioOutput} from './tokyo-audio-output.mjs?v=17';
@@ -95,6 +96,8 @@ for (const event of ['pause', 'ended', 'emptied', 'error']) {
 }
 const idleMessage='Cihazda Türkçe soru sormak için mikrofona dokunun.';
 let conversation=null;
+let live=null;
+const birthDate=document.querySelector("#tokyo-birth-date"),betaCode=document.querySelector("#tokyo-beta-code"),notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
 let hiddenTimer;
 let lastTap=-Infinity;
 let recognizer;
@@ -130,6 +133,7 @@ function update(state,message){
 }
 
 function end(message=idleMessage){
+  if(live){const previous=live;live=null;previous.stop();}
   conversation=null;
   output.stop();
   microphone.release();
@@ -257,7 +261,7 @@ function startConversation(session){
 }
 
 function activateLegacy(){
-  if(!tokyo.open)return;
+  if(!tokyo.open||live)return;
   const now=performance.now();
   if(now-lastTap<180)return; // Ignore accidental double taps, never delay first opening.
   lastTap=now;
@@ -291,6 +295,17 @@ textForm.addEventListener('submit',e=>{
   end();textQuestion.value='';heardText.textContent='Sorunuz: '+q;
   conversation={};void respond(conversation,q,false);
 });
+function activateLive(){
+ if(!tokyo.open||live)return;
+ if(!birthDate.value||!birthDate.checkValidity()||!/^[a-f0-9]{64}$/.test(betaCode.value)||!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='Doğum tarihi, kişisel beta kodu ve gerekli onayları tamamlayın.';return;}
+ end();tokyo.dispatchEvent(new Event('tokyo-stop-chime'));output.stop();
+ let heard='',reply='',heardDone=false,replyDone=false;
+ const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:()=>{if(live===session)end('Canlı bağlantı kurulamadı. Beta kodunu ve sunucu durumunu kontrol edin.');}}, {birthDate:birthDate.value,betaCode:betaCode.value,noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
+ live=session;update('connecting','Canlı bağlantı kuruluyor…');stop.hidden=false;
+ void session.start().catch(()=>{if(live===session)end('Canlı bağlantı kurulamadı.');});
+}
+document.querySelector('#tokyo-live-talk').addEventListener('click',activateLive);
+for(const field of [birthDate,betaCode,notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
 projection.addEventListener('click',activateLegacy);
 legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>{
@@ -304,11 +319,12 @@ tokyo.addEventListener('close',()=>{
   end();
   answerText.textContent='';
   heardText.textContent='';
-  textQuestion.value="";
+  textQuestion.value="";birthDate.value="";betaCode.value="";notice.checked=false;terms.checked=false;liveConsent.checked=false;
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
   clearTimeout(hiddenTimer);
+  if(document.hidden&&live)end("Canlı görüşme kapatıldı.");
   if(document.hidden&&conversation&&tokyo.dataset.state==='listening'){
     const session=conversation;
     hiddenTimer=setTimeout(()=>{if(document.hidden&&current(session)&&tokyo.dataset.state==='listening')end('Görüşme duraklatıldı. Tekrar konuşabilirsiniz.');},5000);
