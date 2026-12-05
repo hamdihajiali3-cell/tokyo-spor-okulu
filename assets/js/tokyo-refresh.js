@@ -1,0 +1,1 @@
+document.querySelector('#tokyo-refresh')?.addEventListener('click',()=>{const url=new URL(location.href);url.searchParams.set('v',Date.now().toString());location.replace(url.href);});
