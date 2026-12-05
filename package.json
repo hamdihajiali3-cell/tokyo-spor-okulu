@@ -10,7 +10,7 @@
     "deploy:setup": "bash scripts/deploy-tokyo.sh"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "4.171.0"
   },
   "dependencies": {
     "livekit-client": "2.26.2"
