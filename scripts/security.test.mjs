@@ -89,7 +89,7 @@ test('privacy info precedes WhatsApp handoff and offline assistant controls', as
   const index = await read('index.html');
   for (const [notice, form] of [
     ['registration-privacy', 'regForm'],
-    ['assistant-privacy', 'tokyo-question-form'],
+    ['assistant-privacy', 'tokyo-live-permissions'],
   ]) {
     const start = index.indexOf('id="' + notice + '"');
     const end = index.indexOf('id="' + form + '"');

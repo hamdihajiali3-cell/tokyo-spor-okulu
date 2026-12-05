@@ -22,7 +22,6 @@ const stop=document.querySelector('#tokyo-stop');
 const status=document.querySelector('#status');
 const answerText=document.querySelector('#tokyo-answer');
 const heardText=document.querySelector('#tokyo-heard');
-const legacyTalk=document.querySelector('#tokyo-legacy-talk');
 const voiceOptions = tokyo.querySelector('.tokyo-options');
 const routeLink = tokyo.querySelector('.tokyo-visitor-route');
 
@@ -82,8 +81,6 @@ function openVisitorDestination(route) {
   return true;
 }
 
-const textForm=document.querySelector('#tokyo-question-form');
-const textQuestion=document.querySelector('#tokyo-question');
 const microphone=new TokyoMicrophone();
 const voiceAudio = new Audio();
 const output = new TokyoAudioOutput(microphone, voiceAudio);
@@ -99,10 +96,10 @@ let conversation=null;
 let live=null;
 const notice=document.querySelector("#tokyo-notice"),terms=document.querySelector("#tokyo-terms"),liveConsent=document.querySelector("#tokyo-live-consent");
 let betaRemembered=false;
-const betaStatus=document.querySelector("#tokyo-beta-status");
 async function refreshBeta(){
  try{const r=await fetch("/api/beta-session",{cache:"no-store"});betaRemembered=r.ok&&(await r.json()).approved===true;}catch{betaRemembered=false;}
- betaStatus.textContent=betaRemembered?'Canlı erişiminiz hazır.':'Canlı beta için kulübün özel davet bağlantısını açın.';
+ voiceOptions.hidden=!betaRemembered;
+ if(!betaRemembered)voiceOptions.open=false;
 }
 async function openBetaInvite(){
  const match=location.hash.match(/^#beta=([a-f0-9]{64})$/);
@@ -138,11 +135,9 @@ function update(state,message){
   status.textContent=message;
   const recording=state==='listening';
   const waiting=state!=='idle'&&!recording;
-  const action = recording ? 'Soruyu bitir' : 'Mikrofonla sor';
+  const action = recording ? 'Soruyu bitir' : 'Konuş';
   projection.disabled = waiting;
-  legacyTalk.disabled = waiting;
   projection.setAttribute('aria-label', action);
-  legacyTalk.textContent = action;
   stop.hidden=state==='idle';
 }
 
@@ -265,8 +260,9 @@ async function respond(session, question, voice) {
     }
   }
   if (current(session)) {
-    conversation = null;
     microphone.release();
+    if(voice&&!document.hidden){void listen(session);return;}
+    conversation = null;
     update('idle', 'Cihazdaki yanıt hazır. Başka soru sorabilirsiniz.');
   }
 }
@@ -312,11 +308,6 @@ tokyo.addEventListener('tokyo-open',()=>{
     if(tokyo.open&&!conversation)status.textContent='Karşılama sesi oynatılamadı. Konuş düğmesi kullanılabilir.';
   });
 });
-textForm.addEventListener('submit',e=>{
-  e.preventDefault();const q=textQuestion.value.trim();if(!q||!tokyo.open)return;
-  end();textQuestion.value='';heardText.textContent='Sorunuz: '+q;
-  conversation={};void respond(conversation,q,false);
-});
 function liveError(code){
  const messages={'provider-quota':'Gemini kotası doldu. Daha sonra tekrar deneyin.','provider-auth':'Gemini bağlantı yetkisi geçersiz.','provider-model':'Gemini modeli veya bağlantı yapılandırması geçersiz.','voice-not-configured':'Sunucuda canlı görüşme etkin değil.','beta-access-required':'Özel davet bağlantınızı tekrar açın.'};
  return messages[code]||'Canlı bağlantı kurulamadı ('+String(code||'unknown').replace(/[^a-z0-9-]/gi,'').slice(0,50)+').';
@@ -332,7 +323,8 @@ function activatePrimary(){
 function activateLive(){
  if(!tokyo.open||live)return;
  if(!betaRemembered){status.textContent='Kulübün özel davet bağlantısını açın.';void refreshBeta();return;}
- if(!notice.checked||!terms.checked||!liveConsent.checked){status.textContent='Gerekli onayları tamamlayın.';return;}
+ if(!notice.checked||!terms.checked||!liveConsent.checked){voiceOptions.open=true;status.textContent='Gerekli onayları tamamlayın.';return;}
+ voiceOptions.open=false;
  end();tokyo.dispatchEvent(new Event('tokyo-stop-chime'));output.stop();
  let heard='',reply='',heardDone=false,replyDone=false;
  const session=new TokyoLive({state:(state,msg)=>{if(live===session){update(state,msg);stop.hidden=false;}},heard:(part,finished)=>{if(live!==session)return;if(heardDone)heard='';heard+=part;heardDone=finished;heardText.textContent=heard;},answer:(part,finished)=>{if(live!==session)return;if(replyDone)reply='';reply+=part;replyDone=finished;answerText.textContent=reply;},turn:()=>{heardDone=true;replyDone=true;},navigate:args=>{const route=visitorRouteFromAction(args);if(!route)return false;showVisitorRoute(route);return true;},error:code=>{if(live===session)end(liveError(code));}}, {noticeAcknowledged:notice.checked,termsAccepted:terms.checked,consent:liveConsent.checked});
@@ -342,7 +334,6 @@ function activateLive(){
 document.querySelector('#tokyo-live-talk').addEventListener('click',activateLive);
 for(const field of [notice,terms,liveConsent])field.addEventListener('change',()=>{if(live)end('Canlı görüşme kapatıldı.');});
 projection.addEventListener('click',activatePrimary);
-legacyTalk.addEventListener('click',activateLegacy);
 stop.addEventListener('click',()=>{
   end('Görüşme sona erdi.');
   heardText.textContent='';
@@ -354,7 +345,7 @@ tokyo.addEventListener('close',()=>{
   end();
   answerText.textContent='';
   heardText.textContent='';
-  textQuestion.value="";notice.checked=false;terms.checked=false;liveConsent.checked=false;
+  notice.checked=false;terms.checked=false;liveConsent.checked=false;
 });
 window.addEventListener('pagehide',()=>end());
 document.addEventListener('visibilitychange',()=>{
