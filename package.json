@@ -6,7 +6,7 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "check": "node --check worker/index.js && node --check assets/js/assistant.js && node --check assets/js/site.js && node --check assets/js/registration.js && node --check assets/js/admin.js && node scripts/check-experience.mjs",
+    "check": "node --check worker/index.js && node --check assets/js/site.js && node --check assets/js/registration.js && node --check assets/js/admin.js && node scripts/check-experience.mjs",
     "deploy:setup": "bash scripts/deploy-tokyo.sh"
   },
   "devDependencies": {
