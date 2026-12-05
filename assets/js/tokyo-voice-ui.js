@@ -1,0 +1,22 @@
+(()=>{'use strict';
+const dialog=document.querySelector('#assistant'),status=document.querySelector('#status'),consent=document.querySelector('#tokyo-live-consent'),talk=document.querySelector('#tokyo-talk'),stop=document.querySelector('#tokyo-stop'),projection=document.querySelector('#tokyo-projection'),audio=document.querySelector('#tokyo-audio');
+let room=null,busy=false,epoch=0,timer=null;
+function show(state,message){dialog.dataset.state=state;status.textContent=message;}
+function reset(){clearTimeout(timer);timer=null;audio.replaceChildren();talk.hidden=false;talk.disabled=false;stop.hidden=true;consent.disabled=false;busy=false;}
+async function end(message='Görüşme sona erdi.'){++epoch;const old=room;room=null;reset();show('idle',message);if(old)await old.disconnect().catch(()=>{});}
+async function start(){if(busy||room)return;if(!consent.checked){show('idle','Lütfen önce gizlilik bilgisini okuyup onaylayın.');consent.focus();return;}
+ const LK=window.LivekitClient;if(!LK){show('idle','Sesli bağlantı yüklenemedi. Lütfen sayfayı yenileyin.');return;}
+ busy=true;const run=++epoch;talk.disabled=true;consent.disabled=true;stop.hidden=false;show('idle','Bağlanıyor…');
+ try{const r=new LK.Room({adaptiveStream:true,dynacast:true});room=r;
+ r.on(LK.RoomEvent.TrackSubscribed,(track)=>{if(run!==epoch||track.kind!==LK.Track.Kind.Audio)return;const element=track.attach();audio.append(element);element.play().catch(()=>show('idle','Sesi açmak için mikrofon simgesine dokunun.'));});
+ r.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
+ r.on(LK.RoomEvent.ActiveSpeakersChanged,speakers=>{if(run===epoch)show(speakers.some(p=>p!==r.localParticipant)?'speaking':'listening',speakers.some(p=>p!==r.localParticipant)?'Tokyo konuşuyor…':'Dinliyorum…');});
+ r.on(LK.RoomEvent.Disconnected,()=>{if(run===epoch)void end('Bağlantı sona erdi.');});
+ await r.startAudio().catch(()=>{});
+ const resp=await fetch('/api/tokyo-live-token',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"consent":true}',cache:'no-store'});const data=await resp.json();if(!resp.ok)throw Error(data.error||'Bağlantı kurulamadı.');
+ if(run!==epoch)return;await r.connect(data.serverUrl,data.participantToken);if(run!==epoch){await r.disconnect();return;}
+ await r.localParticipant.setMicrophoneEnabled(true);if(run!==epoch){await r.disconnect();return;}
+ busy=false;talk.hidden=true;show('listening','Dinliyorum…');timer=setTimeout(()=>void end('Görüşme süresi doldu.'),300000);
+ }catch(e){if(run===epoch)await end(e.name==='NotAllowedError'?'Mikrofon izni gerekli.':'Bağlantı kurulamadı: '+(e.message||'Tekrar deneyin.'));}}
+document.querySelectorAll('[data-tokyo-voice]').forEach(b=>b.addEventListener('click',()=>{if(!dialog.open)dialog.showModal();}));
+talk.addEventListener('click',start);projection.addEventListener('click',()=>room&&!busy?room.startAudio().catch(()=>{}):start());stop.addEventListener('click',()=>void end());dialog.querySelector('.tokyo-close').addEventListener('click',()=>{dialog.close();void end();});dialog.addEventListener('cancel',()=>void end());window.addEventListener('pagehide',()=>void end());})();
