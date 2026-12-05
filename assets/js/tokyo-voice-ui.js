@@ -1,6 +1,10 @@
 (()=>{'use strict';
 const dialog=document.querySelector('#assistant'),status=document.querySelector('#status'),consent=document.querySelector('#tokyo-live-consent'),talk=document.querySelector('#tokyo-talk'),stop=document.querySelector('#tokyo-stop'),projection=document.querySelector('#tokyo-projection'),audio=document.querySelector('#tokyo-audio');
 let room=null,busy=false,epoch=0,timer=null;
+const dots=[...document.querySelectorAll('#tokyo-wave circle')], reduced=matchMedia('(prefers-reduced-motion: reduce)');let waveFrame=0,level=0;
+function animateWave(t){if(!dialog.open){waveFrame=0;level=0;return;}const remote=room?[...room.remoteParticipants.values()]:[];const actual=Math.max(0,room?.localParticipant.audioLevel||0,...remote.map(p=>p.audioLevel||0));level+=(Math.min(1,Math.sqrt(actual)*1.5)-level)*.18;const phase=reduced.matches?0:t/480;dots.forEach((dot,i)=>{const x=i/(dots.length-1),env=Math.pow(Math.sin(Math.PI*x),1.3),shape=Math.sin(x*23-phase)+.43*Math.sin(x*43+phase*.7);dot.setAttribute('cy',String(100+env*shape*(3+level*55)));dot.setAttribute('r',String(.8+env*(.5+level*2.9)*(.55+.45*Math.abs(shape))));dot.setAttribute('opacity',String(.25+.75*env));});waveFrame=requestAnimationFrame(animateWave);}
+function startWave(){if(!waveFrame)waveFrame=requestAnimationFrame(animateWave);}
+
 function show(state,message){dialog.dataset.state=state;status.textContent=message;}
 function reset(){clearTimeout(timer);timer=null;audio.replaceChildren();talk.hidden=false;talk.disabled=false;stop.hidden=true;consent.disabled=false;busy=false;}
 async function end(message='Görüşme sona erdi.'){++epoch;const old=room;room=null;reset();show('idle',message);if(old)await old.disconnect().catch(()=>{});}
@@ -18,5 +22,5 @@ async function start(){if(busy||room)return;if(!consent.checked){show('idle','L�
  await r.localParticipant.setMicrophoneEnabled(true);if(run!==epoch){await r.disconnect();return;}
  busy=false;talk.hidden=true;show('listening','Dinliyorum…');timer=setTimeout(()=>void end('Görüşme süresi doldu.'),300000);
  }catch(e){if(run===epoch)await end(e.name==='NotAllowedError'?'Mikrofon izni gerekli.':'Bağlantı kurulamadı: '+(e.message||'Tekrar deneyin.'));}}
-document.querySelectorAll('[data-tokyo-voice]').forEach(b=>b.addEventListener('click',()=>{if(!dialog.open)dialog.showModal();}));
+document.querySelectorAll('[data-tokyo-voice]').forEach(b=>b.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();startWave();}}));
 talk.addEventListener('click',start);projection.addEventListener('click',()=>room&&!busy?room.startAudio().catch(()=>{}):start());stop.addEventListener('click',()=>void end());dialog.querySelector('.tokyo-close').addEventListener('click',()=>{dialog.close();void end();});dialog.addEventListener('cancel',()=>void end());window.addEventListener('pagehide',()=>void end());})();
